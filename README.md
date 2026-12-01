@@ -1,4 +1,4 @@
-# rclone-drive
+# Rclone Drive
 
 **Google Drive backup in the Linux system tray: automatic backups, fast uploads, a Drive file browser.**
 **Backup no Google Drive pela bandeja do Linux: backups automáticos, envio rápido e navegador de arquivos do Drive.**
