@@ -1,0 +1,5 @@
+build/
+dist/
+*.o
+rclone-master/rclone
+rclone-master/rclone-drive
