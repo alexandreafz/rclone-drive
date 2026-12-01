@@ -75,11 +75,15 @@ It installs to `/opt/rclone-drive`, with the `drive-tray` and `rclone-drive` com
 > Tested **only on Debian 13** (KDE Plasma 6). It should work on other distributions with Qt 6,
 > but they have not been tested.
 
-### 🔑 Your own Google client ID (recommended)
+### 🔑 Your own Google client ID (optional, much faster)
 
-Each person uses **their own** Google Cloud project, so the upload quota is theirs alone. It is
-free and takes about 10 minutes. In Drive Tray: **Configurações** (Settings) → pick the account →
-**Client ID próprio…**, which shows the steps:
+To start using it, just click **Adicionar conta** (Add account) in Drive Tray and sign in with your
+Google account in the browser. That uses the client ID rclone shares with all its users, and
+Google often slows it down with 403 errors because the quota is shared.
+
+**With your own client ID, downloads and uploads get much faster**, because the quota is yours
+alone. It is free and takes about 10 minutes. In Drive Tray: **Configurações** (Settings) → pick
+the account → **Client ID próprio…**, which shows the steps:
 
 1. In Google Cloud, create a project and enable the **Google Drive API**.
 2. **Google Auth Platform**: type **External**, app name and e-mail.
@@ -198,10 +202,14 @@ Ele instala em `/opt/rclone-drive`, com os comandos `drive-tray` e `rclone-drive
 > Testado **apenas no Debian 13** (KDE Plasma 6). Deve funcionar em outras distribuições com
 > Qt 6, mas elas não foram testadas.
 
-### 🔑 Client ID próprio no Google (recomendado)
+### 🔑 Client ID próprio no Google (opcional, bem mais rápido)
 
-Cada pessoa usa o **próprio** projeto do Google Cloud, então a cota de envio é só dela. É
-gratuito e leva uns 10 minutos. No Drive Tray: **Configurações** → escolha a conta →
+Para começar a usar, basta clicar em **Adicionar conta** no Drive Tray e entrar com a sua conta
+Google no navegador. Assim o programa usa o client ID que o rclone divide com todos os seus
+usuários, e o Google costuma frear o acesso com erros 403, porque a cota é compartilhada.
+
+**Com o client ID próprio, os downloads e uploads ficam bem mais rápidos**, porque a cota é só
+sua. É gratuito e leva uns 10 minutos. No Drive Tray: **Configurações** → escolha a conta →
 **Client ID próprio…**, que mostra os passos:
 
 1. No Google Cloud, crie um projeto e ative a **API do Google Drive**.
