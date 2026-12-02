@@ -184,7 +184,7 @@ BackupManager::BackupManager(RcloneService* service, QObject* parent)
   });
   connect(m_Watcher, &Watcher::LimitReached, this, [this]()
   {
-    Log(LogLevel::Notice, "limite do inotify atingido: algumas pastas só são conferidas no intervalo");
+    Log(LogLevel::Notice, "inotify limit reached: some folders are only checked at the interval");
     emit WatchLimitReached();
   });
 
@@ -360,7 +360,7 @@ void BackupManager::RunItem(const QString& id, bool manual)
   {
     m_Items[idx].lastRun = QDateTime::currentDateTime();
     m_Items[idx].lastOk = false;
-    m_Items[idx].lastMessage = tr("Origem não encontrada");
+    m_Items[idx].lastMessage = tr("Source not found");
     emit ItemsChanged();
     return;
   }
@@ -401,7 +401,7 @@ void BackupManager::Upload(const QStringList& paths, const QString& account, con
     QJsonArray rules;
     for (const QString& name : it.value()) rules << "/" + EscapeGlob(name);
     Request req;
-    req.label = it.value().size() == 1 ? it.value().first() : tr("%1 arquivos").arg(it.value().size());
+    req.label = it.value().size() == 1 ? it.value().first() : tr("%1 files").arg(it.value().size());
     req.manual = true;
     req.method = "sync/copy";
     req.params["srcFs"] = it.key();
@@ -520,7 +520,7 @@ void BackupManager::StartNext()
     }
     QJsonObject params = req.params;
     params["_async"] = true;
-    Log(LogLevel::Info, QString("%1: iniciando %2 → %3")
+    Log(LogLevel::Info, QString("%1: starting %2 → %3")
                           .arg(req.label, req.method, req.params["dstFs"].toString().isEmpty() ? req.params["dstRemote"].toString()
                                                                                                 : req.params["dstFs"].toString()));
     ++m_Starting;
@@ -598,7 +598,7 @@ void BackupManager::StartArchive(const Request& req)
     {
       const Job job = *it;
       m_Jobs.erase(it);
-      Finish(job, true, QString(), tr("Sem mudanças"));
+      Finish(job, true, QString(), tr("No changes"));
       StartNext();
       return;
     }
@@ -644,8 +644,8 @@ void BackupManager::StartArchive(const Request& req)
     const qint64 freeBytes = QStorageInfo(dir).bytesAvailable();
     if (freeBytes >= 0 && freeBytes < minFree)
     {
-      *failure = QObject::tr("disco quase cheio (menos de 2 GB livres) com o pacote em %1 MB; empacotamento interrompido "
-                             "— confira o que entra no backup (Incluir só / Ignorar)")
+      *failure = QObject::tr("disk almost full (less than 2 GB free) with the archive at %1 MB; archiving stopped — check "
+                             "what goes into the backup (Include only / Exclude)")
                    .arg(*written / (1024 * 1024));
       Log(LogLevel::Error, *failure);
       // fechar a leitura derruba o tar mesmo quando ele roda como root (pkexec)
@@ -664,28 +664,28 @@ void BackupManager::StartArchive(const Request& req)
       if (err.startsWith(prefix)) err = err.mid(prefix.size());
     // pkexec: 126 = senha cancelada/negada, 127 = não autorizado; tar: 1 = arquivo mudou durante a leitura
     if (!failure->isEmpty()) {} // já explicado (ex.: trava de disco cheio)
-    else if (status != QProcess::NormalExit) *failure = tr("o empacotamento foi interrompido");
-    else if (req.admin && (code == 126 || code == 127)) *failure = tr("senha de administrador cancelada ou negada");
+    else if (status != QProcess::NormalExit) *failure = tr("archiving was interrupted");
+    else if (req.admin && (code == 126 || code == 127)) *failure = tr("administrator password cancelled or denied");
     else if (code > 1)
     {
-      *failure = tr("tar: %1").arg(err.isEmpty() ? tr("código %1").arg(code) : err);
+      *failure = tr("tar: %1").arg(err.isEmpty() ? tr("exit code %1").arg(code) : err);
       if (err.contains("Permission denied") || err.contains("Permissão negada"))
-        *failure += tr(" — coloque esse caminho em Ignorar ou marque \"Ler como administrador\"");
+        *failure += tr(" — add that path to Exclude or check \"Read as administrator\"");
     }
     // saída completa no log (até 200 linhas): no item só cabe uma
     QStringList lines = stderrText.trimmed().split('\n', Qt::SkipEmptyParts);
-    if (lines.size() > 200) lines = lines.mid(0, 200) << QString("… (+%1 linhas)").arg(lines.size() - 200);
+    if (lines.size() > 200) lines = lines.mid(0, 200) << QString("… (+%1 lines)").arg(lines.size() - 200);
     if (!failure->isEmpty())
-      Log(LogLevel::Error, QString("%1: empacotamento falhou (código %2): %3\n%4").arg(req.label).arg(code).arg(*failure, lines.join('\n')));
+      Log(LogLevel::Error, QString("%1: archiving failed (exit code %2): %3\n%4").arg(req.label).arg(code).arg(*failure, lines.join('\n')));
     else if (!lines.isEmpty())
-      Log(LogLevel::Notice, QString("%1: avisos do tar (código %2):\n%3").arg(req.label).arg(code).arg(lines.join('\n')));
+      Log(LogLevel::Notice, QString("%1: tar warnings (exit code %2):\n%3").arg(req.label).arg(code).arg(lines.join('\n')));
     if (gpg) gpg->closeWriteChannel();
     done();
   });
   connect(tar, &QProcess::errorOccurred, this, [tar, failure, done](QProcess::ProcessError e)
   {
     if (e != QProcess::FailedToStart) return;
-    *failure = tr("não foi possível iniciar %1").arg(tar->program());
+    *failure = tr("could not start %1").arg(tar->program());
     done();
   });
   if (gpg)
@@ -697,8 +697,8 @@ void BackupManager::StartArchive(const Request& req)
       const QString err = FirstErrorLine(stderrText);
       if (failure->isEmpty() && (status != QProcess::NormalExit || code != 0))
       {
-        *failure = tr("gpg: %1").arg(err.isEmpty() ? tr("código %1").arg(code) : err);
-        Log(LogLevel::Error, QString("criptografia falhou (código %1): %2\n%3").arg(code).arg(*failure, stderrText.trimmed()));
+        *failure = tr("gpg: %1").arg(err.isEmpty() ? tr("exit code %1").arg(code) : err);
+        Log(LogLevel::Error, QString("encryption failed (exit code %1): %2\n%3").arg(code).arg(*failure, stderrText.trimmed()));
       }
       done();
     });
@@ -706,12 +706,12 @@ void BackupManager::StartArchive(const Request& req)
     {
       if (e != QProcess::FailedToStart) return;
       gpg->deleteLater();
-      *failure = tr("gpg não encontrado");
+      *failure = tr("gpg not found");
       done();
     });
   }
-  Log(LogLevel::Info, QString("%1: gerando pacote %2%3 (%4 %5)")
-                        .arg(req.label, QFileInfo(req.tempFile).fileName(), req.gpgKey.isEmpty() ? QString() : QString(" com PGP"),
+  Log(LogLevel::Info, QString("%1: creating archive %2%3 (%4 %5)")
+                        .arg(req.label, QFileInfo(req.tempFile).fileName(), req.gpgKey.isEmpty() ? QString() : QString(" with PGP"),
                              req.archiveProgram, req.archiveArgs.join(' ')));
   tar->start(req.archiveProgram, req.archiveArgs);
 }
@@ -737,11 +737,11 @@ void BackupManager::PruneArchives(const BackupItem& item)
     std::sort(found.begin(), found.end());
     for (int i = 0; i < found.size() - keep; ++i)
     {
-      Log(LogLevel::Info, QString("manter os últimos %1: %2 vai para a lixeira do Drive").arg(keep).arg(found[i].second));
+      Log(LogLevel::Info, QString("keep the last %1: moving %2 to the Drive trash").arg(keep).arg(found[i].second));
       m_Service->Rc()->Call("operations/deletefile", { { "fs", fsName }, { "remote", found[i].second } }, this,
                             [name = found[i].second](bool ok, const QJsonObject&, const QString& err)
       {
-        if (!ok) Log(LogLevel::Error, QString("não foi possível apagar %1: %2").arg(name, err));
+        if (!ok) Log(LogLevel::Error, QString("could not delete %1: %2").arg(name, err));
       });
     }
   });
@@ -781,7 +781,7 @@ void BackupManager::Poll()
         {
           const Job job = *it;
           m_Jobs.erase(it);
-          Finish(job, false, tr("interrompido"));
+          Finish(job, false, tr("interrupted"));
         }
         return;
       }
@@ -798,7 +798,7 @@ void BackupManager::Finish(const Job& job, bool ok, const QString& error, const 
 {
   if (m_Cancelled.remove(job.jobId))
   {
-    Log(LogLevel::Notice, QString("%1: cancelado").arg(job.req.label));
+    Log(LogLevel::Notice, QString("%1: cancelled").arg(job.req.label));
     if (!job.req.tempFile.isEmpty()) QFile::remove(job.req.tempFile);
     const int idx = IndexOf(job.req.itemId);
     if (idx >= 0)
@@ -806,7 +806,7 @@ void BackupManager::Finish(const Job& job, bool ok, const QString& error, const 
       // não é falha: o próximo ciclo automático tenta de novo
       m_Items[idx].lastRun = QDateTime::currentDateTime();
       m_Items[idx].lastOk = true;
-      m_Items[idx].lastMessage = tr("Cancelado");
+      m_Items[idx].lastMessage = tr("Cancelled");
       Save();
     }
     if (job.req.itemId.isEmpty()) emit TransferFinished(false);
@@ -815,9 +815,9 @@ void BackupManager::Finish(const Job& job, bool ok, const QString& error, const 
     return;
   }
   if (!job.req.tempFile.isEmpty()) QFile::remove(job.req.tempFile);
-  const QString msg = ok ? (okMessage.isEmpty() ? tr("Concluído") : okMessage) : (error.isEmpty() ? tr("Falhou") : error);
+  const QString msg = ok ? (okMessage.isEmpty() ? tr("Done") : okMessage) : (error.isEmpty() ? tr("Failed") : error);
   if (ok) Log(LogLevel::Info, QString("%1: %2").arg(job.req.label, msg));
-  else Log(LogLevel::Error, QString("%1: falhou: %2").arg(job.req.label, msg));
+  else Log(LogLevel::Error, QString("%1: failed: %2").arg(job.req.label, msg));
   const int idx = IndexOf(job.req.itemId);
   if (idx >= 0)
   {
@@ -835,11 +835,11 @@ void BackupManager::Finish(const Job& job, bool ok, const QString& error, const 
   // interrupção por pausa não é erro
   const bool stoppedByPause = m_Paused && !ok && !job.req.itemId.isEmpty();
   if (!ok && !stoppedByPause)
-    emit Notify(tr("Falha em \"%1\"").arg(job.req.label), msg, true);
+    emit Notify(tr("\"%1\" failed").arg(job.req.label), msg, true);
   else if (ok && job.req.manual && !job.req.doneText.isEmpty())
-    emit Notify(tr("Transferência concluída"), job.req.doneText, false);
+    emit Notify(tr("Transfer complete"), job.req.doneText, false);
   else if (ok && job.req.manual)
-    emit Notify(tr("Envio concluído"), tr("\"%1\" está no Google Drive.").arg(job.req.label), false);
+    emit Notify(tr("Upload complete"), tr("\"%1\" is on Google Drive.").arg(job.req.label), false);
   if (job.req.itemId.isEmpty()) emit TransferFinished(ok);
 
   emit ItemsChanged();
@@ -941,5 +941,5 @@ void BackupManager::Save() const
   // QSaveFile: só troca o arquivo se tudo foi gravado (disco cheio não zera a lista)
   QSaveFile f(AppSettings::ConfigDir() + "/backups.json");
   if (!f.open(QIODevice::WriteOnly) || f.write(QJsonDocument(arr).toJson()) < 0 || !f.commit())
-    Log(LogLevel::Error, "não foi possível gravar backups.json: " + f.errorString());
+    Log(LogLevel::Error, "could not write backups.json: " + f.errorString());
 }

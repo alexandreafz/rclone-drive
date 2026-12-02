@@ -39,37 +39,37 @@ BackupItemDialog::BackupItemDialog(const QList<BackupItem>& items, const QString
 {
   const BackupItem& first = items.first();
   const bool anyFolder = std::any_of(items.begin(), items.end(), [](const BackupItem& b) { return !b.isFile; });
-  setWindowTitle(tr("Backup automático"));
+  setWindowTitle(tr("Automatic backup"));
 
   auto* form = new QFormLayout;
 
   QString what;
   if (items.size() == 1) what = first.localPath;
-  else what = tr("%1 itens selecionados").arg(items.size());
+  else what = tr("%1 items selected").arg(items.size());
   auto* source = new QLabel(what);
   source->setTextInteractionFlags(Qt::TextSelectableByMouse);
   source->setWordWrap(true);
-  form->addRow(tr("Origem:"), source);
+  form->addRow(tr("Source:"), source);
 
   m_Account = new QComboBox;
   m_Account->addItems(accounts);
   m_Account->setCurrentText(first.account);
-  form->addRow(tr("Conta do Drive:"), m_Account);
+  form->addRow(tr("Drive account:"), m_Account);
 
   m_RemoteDir = new QLineEdit(first.remoteDir);
-  m_RemoteDir->setPlaceholderText(tr("raiz do Meu Drive"));
-  auto* browse = new QPushButton(tr("Escolher…"));
+  m_RemoteDir->setPlaceholderText(tr("My Drive root"));
+  auto* browse = new QPushButton(tr("Choose…"));
   auto* dirRow = new QHBoxLayout;
   dirRow->addWidget(m_RemoteDir, 1);
   dirRow->addWidget(browse);
-  form->addRow(tr("Pasta no Drive:"), dirRow);
+  form->addRow(tr("Drive folder:"), dirRow);
   // destino final, já com o nome da pasta acrescentado (evita ".config/.config")
   auto* preview = new QLabel;
   preview->setTextFormat(Qt::RichText);
   preview->setWordWrap(true);
   preview->setMinimumWidth(380);
-  auto* fixDup = new QPushButton(tr("Corrigir"));
-  fixDup->setToolTip(tr("Usar a pasta de cima como destino"));
+  auto* fixDup = new QPushButton(tr("Fix"));
+  fixDup->setToolTip(tr("Use the parent folder as the destination"));
   auto* previewRow = new QHBoxLayout;
   previewRow->addWidget(preview, 1);
   previewRow->addWidget(fixDup, 0, Qt::AlignTop);
@@ -87,15 +87,15 @@ BackupItemDialog::BackupItemDialog(const QList<BackupItem>& items, const QString
   });
 
   m_Mode = new QComboBox;
-  m_Mode->addItem(tr("Copiar: envia novos e alterados, nunca apaga no Drive"));
-  m_Mode->addItem(tr("Espelhar: o que for apagado aqui vai para a lixeira do Drive"));
-  m_Mode->addItem(tr("Pacote (.tar.zst): tudo num arquivo compactado, preserva permissões"));
+  m_Mode->addItem(tr("Copy: uploads new and changed files, never deletes on Drive"));
+  m_Mode->addItem(tr("Mirror: whatever is deleted here goes to the Drive trash"));
+  m_Mode->addItem(tr("Archive (.tar.zst): everything in one compressed file, keeps permissions"));
   m_Mode->setCurrentIndex(first.mode == BackupItem::Mode::Mirror ? 1 : (first.mode == BackupItem::Mode::Archive ? 2 : 0));
-  form->addRow(tr("Modo:"), m_Mode);
+  form->addRow(tr("Mode:"), m_Mode);
 
   // chaves públicas com uso de criptografia, válidas
   m_Gpg = new QComboBox;
-  m_Gpg->addItem(tr("Não criptografar"), QString());
+  m_Gpg->addItem(tr("Don't encrypt"), QString());
   {
     QProcess gpg;
     gpg.start("gpg", { "--list-keys", "--with-colons" });
@@ -134,68 +134,68 @@ BackupItemDialog::BackupItemDialog(const QList<BackupItem>& items, const QString
     }
   }
   const int gpgIdx = m_Gpg->findData(first.gpgKey);
-  if (gpgIdx < 0 && !first.gpgKey.isEmpty()) m_Gpg->addItem(tr("Chave %1 (não encontrada)").arg(first.gpgKey.right(16)), first.gpgKey);
+  if (gpgIdx < 0 && !first.gpgKey.isEmpty()) m_Gpg->addItem(tr("Key %1 (not found)").arg(first.gpgKey.right(16)), first.gpgKey);
   m_Gpg->setCurrentIndex(std::max(0, m_Gpg->findData(first.gpgKey)));
-  m_Gpg->setToolTip(tr("Só a chave pública é usada: não pede senha no backup. Para abrir:\n"
-                       "gpg -d arquivo.tar.zst.gpg | tar --zstd -xf -\n"
-                       "Guarde a chave privada fora do Drive — sem ela o backup não abre."));
-  form->addRow(tr("Criptografar com PGP:"), m_Gpg);
+  m_Gpg->setToolTip(tr("Only the public key is used, so backups never ask for a passphrase. To open one:\ngpg -d "
+                       "file.tar.zst.gpg | tar --zstd -xf -\nKeep the private key outside Drive — without it the backup "
+                       "cannot be opened."));
+  form->addRow(tr("Encrypt with PGP:"), m_Gpg);
 
   m_Dated = new QCheckBox;
   m_Dated->setChecked(first.datedName);
   m_KeepLast = new QSpinBox;
   m_KeepLast->setRange(0, 9999);
-  m_KeepLast->setSpecialValueText(tr("todos"));
+  m_KeepLast->setSpecialValueText(tr("all"));
   m_KeepLast->setValue(first.keepLast);
-  m_KeepLast->setToolTip(tr("Os mais antigos vão para a lixeira do Drive. Sem data no nome, o Drive guarda as "
-                            "versões anteriores por 30 dias."));
+  m_KeepLast->setToolTip(tr("Older ones go to the Drive trash. Without a date in the name, Drive keeps previous versions "
+                            "for 30 days."));
   auto* keepRow = new QHBoxLayout;
   keepRow->addWidget(m_Dated, 1);
-  keepRow->addWidget(new QLabel(tr("Manter os últimos:")));
+  keepRow->addWidget(new QLabel(tr("Keep the last:")));
   keepRow->addWidget(m_KeepLast);
-  form->addRow(tr("Nome do pacote:"), keepRow);
+  form->addRow(tr("Archive name:"), keepRow);
   auto updateDatedText = [this, first]()
   {
     BackupItem sample = first;
     sample.datedName = true;
     sample.gpgKey = m_Gpg->currentData().toString();
-    m_Dated->setText(tr("Data e hora no nome (%1)").arg(sample.ArchiveName(QDateTime::currentDateTime().toString("yyyyMMddHHmmss"))));
+    m_Dated->setText(tr("Date and time in the name (%1)").arg(sample.ArchiveName(QDateTime::currentDateTime().toString("yyyyMMddHHmmss"))));
     m_KeepLast->setEnabled(m_Dated->isEnabled() && m_Dated->isChecked());
   };
   connect(m_Gpg, &QComboBox::currentIndexChanged, this, updateDatedText);
   connect(m_Dated, &QCheckBox::toggled, this, updateDatedText);
   updateDatedText();
-  auto* gpgHint = new QLabel(tr("<small>A criptografia só vale no modo Pacote (copiar/espelhar comparam arquivo por arquivo "
-                                "com o Drive).</small>"));
+  auto* gpgHint = new QLabel(tr("<small>Encryption only applies in Archive mode (copy/mirror compare file by file with "
+                                "Drive).</small>"));
   gpgHint->setTextFormat(Qt::RichText);
   gpgHint->setWordWrap(true);
   gpgHint->setMinimumWidth(380);
   form->addRow(QString(), gpgHint);
 
-  m_Admin = new QCheckBox(tr("Ler como administrador (pede a senha a cada backup)"));
+  m_Admin = new QCheckBox(tr("Read as administrator (asks for the password on every backup)"));
   m_Admin->setChecked(first.admin);
-  m_Admin->setToolTip(tr("Para pastas do sistema que só o root lê (ex.: /etc). Envia um único arquivo "
-                         ".tar.zst que preserva dono e permissões; cada backup vira uma versão dele no Drive."));
+  m_Admin->setToolTip(tr("For system folders only root can read (e.g. /etc). Uploads a single .tar.zst file that keeps "
+                         "owner and permissions; each backup becomes a version of it on Drive."));
   form->addRow(QString(), m_Admin);
-  auto* adminHint = new QLabel(tr("<small>Atenção: o pacote pode conter arquivos sensíveis do sistema (ex.: senhas "
-                                  "criptografadas em /etc/shadow), e eles ficarão no seu Google Drive.</small>"));
+  auto* adminHint = new QLabel(tr("<small>Warning: the archive may contain sensitive system files (e.g. hashed passwords in "
+                                  "/etc/shadow), and they will be stored in your Google Drive.</small>"));
   adminHint->setWordWrap(true);
   adminHint->setTextFormat(Qt::RichText);
   adminHint->setMinimumWidth(380); // rótulo com quebra de linha encolhe demais no QFormLayout
   adminHint->setVisible(first.admin);
   form->addRow(QString(), adminHint);
 
-  m_Auto = new QCheckBox(tr("Enviar automaticamente quando houver mudanças"));
+  m_Auto = new QCheckBox(tr("Upload automatically when something changes"));
   m_Auto->setChecked(first.autoBackup);
   form->addRow(QString(), m_Auto);
 
   m_Interval = new QSpinBox;
   m_Interval->setRange(0, 7 * 24 * 60);
   m_Interval->setSuffix(tr(" min"));
-  m_Interval->setSpecialValueText(tr("só por mudanças"));
+  m_Interval->setSpecialValueText(tr("on changes only"));
   m_Interval->setValue(first.intervalMin);
-  m_Interval->setToolTip(tr("Além das mudanças detectadas, confere tudo nesse intervalo."));
-  form->addRow(tr("Conferir a cada:"), m_Interval);
+  m_Interval->setToolTip(tr("Besides the detected changes, checks everything at this interval."));
+  form->addRow(tr("Check every:"), m_Interval);
   connect(m_Auto, &QCheckBox::toggled, m_Interval, &QWidget::setEnabled);
   m_Interval->setEnabled(first.autoBackup);
 
@@ -216,23 +216,23 @@ BackupItemDialog::BackupItemDialog(const QList<BackupItem>& items, const QString
     if (admin) m_Mode->setCurrentIndex(2);
     m_Mode->setEnabled(!admin);
     modeChanged();
-    m_Auto->setText(admin ? tr("Fazer backup automaticamente (no intervalo abaixo)")
-                          : tr("Enviar automaticamente quando houver mudanças"));
+    m_Auto->setText(admin ? tr("Back up automatically (at the interval below)")
+                          : tr("Upload automatically when something changes"));
     if (admin && m_Interval->value() == 0) m_Interval->setValue(24 * 60);
   };
   connect(m_Admin, &QCheckBox::toggled, this, adminChanged);
   adminChanged(first.admin);
 
   m_Excludes = new QPlainTextEdit(first.excludes.join('\n'));
-  m_Excludes->setPlaceholderText(tr("Um padrão por linha, ex.:\n*.tmp\nnode_modules/**\n.cache/**"));
+  m_Excludes->setPlaceholderText(tr("One pattern per line, e.g.:\n*.tmp\nnode_modules/**\n.cache/**"));
   m_Excludes->setMaximumHeight(130);
   m_Excludes->setEnabled(anyFolder);
-  m_Excludes->setToolTip(tr("Com administrador, os padrões vão para o tar (--exclude)."));
+  m_Excludes->setToolTip(tr("As administrator, the patterns are passed to tar (--exclude)."));
   if (items.size() == 1 && QDir::cleanPath(first.localPath) == "/etc")
   {
-    auto* sensitive = new QPushButton(tr("Inserir filtros de arquivos sensíveis"));
-    sensitive->setToolTip(tr("Senhas de usuários, chaves privadas, senhas de Wi-Fi/VPN e credenciais de "
-                             "serviços. Só acrescenta o que faltar."));
+    auto* sensitive = new QPushButton(tr("Add filters for sensitive files"));
+    sensitive->setToolTip(tr("User passwords, private keys, Wi-Fi/VPN passwords and service credentials. Only adds what is "
+                             "missing."));
     form->addRow(QString(), sensitive);
     connect(sensitive, &QPushButton::clicked, this, [this]()
     {
@@ -244,19 +244,19 @@ BackupItemDialog::BackupItemDialog(const QList<BackupItem>& items, const QString
       m_Excludes->setPlainText(lines.join('\n'));
     });
   }
-  form->addRow(tr("Ignorar:"), m_Excludes);
+  form->addRow(tr("Exclude:"), m_Excludes);
 
   // "Incluir só": dentro da pasta escolhida, só estes caminhos entram no backup
   m_Includes = new QPlainTextEdit(first.includes.join('\n'));
-  m_Includes->setPlaceholderText(tr("Vazio = a pasta inteira. Um caminho por linha, relativo à pasta, ex.:\nbspwm\nsxhkd\nkdeglobals"));
+  m_Includes->setPlaceholderText(tr("Empty = the whole folder. One path per line, relative to the folder, e.g.:\nbspwm\nsxhkd\nkdeglobals"));
   m_Includes->setMaximumHeight(110);
   m_Includes->setEnabled(anyFolder && items.size() == 1);
-  auto* pickIncludes = new QPushButton(tr("Escolher…"));
+  auto* pickIncludes = new QPushButton(tr("Choose…"));
   pickIncludes->setEnabled(anyFolder && items.size() == 1);
   auto* incRow = new QHBoxLayout;
   incRow->addWidget(m_Includes, 1);
   incRow->addWidget(pickIncludes, 0, Qt::AlignTop);
-  form->addRow(tr("Incluir só:"), incRow);
+  form->addRow(tr("Include only:"), incRow);
   connect(pickIncludes, &QPushButton::clicked, this, [this, root = first.localPath]()
   {
     QDir dir(root);
@@ -264,8 +264,8 @@ BackupItemDialog::BackupItemDialog(const QList<BackupItem>& items, const QString
       dir.entryInfoList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot | QDir::System, QDir::DirsFirst | QDir::IgnoreCase);
     if (entries.isEmpty())
     {
-      QMessageBox::information(this, tr("Incluir só"),
-                               tr("Não foi possível listar %1 (vazia ou sem permissão). Digite os caminhos no campo.").arg(root));
+      QMessageBox::information(this, tr("Include only"),
+                               tr("Could not list %1 (empty or no permission). Type the paths in the field.").arg(root));
       return;
     }
     QStringList current;
@@ -273,9 +273,9 @@ BackupItemDialog::BackupItemDialog(const QList<BackupItem>& items, const QString
       if (!line.trimmed().isEmpty()) current << line.trimmed();
 
     QDialog dlg(this);
-    dlg.setWindowTitle(tr("Incluir só — %1").arg(root));
+    dlg.setWindowTitle(tr("Include only — %1").arg(root));
     auto* filter = new QLineEdit;
-    filter->setPlaceholderText(tr("Filtrar…"));
+    filter->setPlaceholderText(tr("Filter…"));
     filter->setClearButtonEnabled(true);
     auto* list = new QListWidget;
     QFileIconProvider icons;
@@ -294,7 +294,7 @@ BackupItemDialog::BackupItemDialog(const QList<BackupItem>& items, const QString
     connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
     auto* layout = new QVBoxLayout(&dlg);
-    layout->addWidget(new QLabel(tr("Marque o que deve entrar no backup:")));
+    layout->addWidget(new QLabel(tr("Check what goes into the backup:")));
     layout->addWidget(filter);
     layout->addWidget(list, 1);
     layout->addWidget(buttons);
@@ -317,20 +317,21 @@ BackupItemDialog::BackupItemDialog(const QList<BackupItem>& items, const QString
   {
     if (items.size() != 1)
     {
-      preview->setText(tr("<small>Cada item vai para a pasta acima, dentro de uma pasta com o nome dele.</small>"));
+      preview->setText(tr("<small>Each item goes into the folder above, inside a folder with its own name.</small>"));
       fixDup->hide();
       return;
     }
     BackupItem sample = items.first();
     ApplyTo(sample);
-    QString text = tr("<small>Vai para: <b>%1</b></small>").arg(sample.DestinationText().toHtmlEscaped());
+    QString text = tr("<small>Goes to: <b>%1</b></small>").arg(sample.DestinationText().toHtmlEscaped());
     // pasta (não pacote) com destino que já termina no próprio nome: ficaria duplicada
     const QString name = QFileInfo(QDir::cleanPath(sample.localPath)).fileName();
     const QStringList parts = sample.remoteDir.split('/', Qt::SkipEmptyParts);
     const bool dup = !sample.isFile && !sample.IsArchive() && !parts.isEmpty() && parts.last() == name;
     if (dup)
-      text += tr("<br><small><span style=\"color:#b06000\">A pasta ficaria duplicada (…/%1/%1). Para usar a "
-                 "pasta %1 que já existe no Drive, o destino deve ser a pasta de cima.</span></small>")
+      text += tr("<br><small><span style=\"color:#b06000\">The folder would be nested twice (…/%1/%1). To use the "
+                 "%1 folder that already exists on Drive, the destination must be its parent "
+                 "folder.</span></small>")
                 .arg(name.toHtmlEscaped());
     preview->setText(text);
     fixDup->setVisible(dup);
@@ -403,13 +404,13 @@ RemoteFolderDialog::RemoteFolderDialog(RcClient* rc, const QString& account, con
   , m_Rc(rc)
   , m_Account(account)
 {
-  setWindowTitle(tr("Escolher pasta no Drive (%1)").arg(account));
+  setWindowTitle(tr("Choose a Drive folder (%1)").arg(account));
   m_Tree = new QTreeWidget;
   m_Tree->setHeaderHidden(true);
   m_Path = new QLineEdit(start);
-  m_Path->setPlaceholderText(tr("raiz do Meu Drive (pastas novas são criadas no envio)"));
+  m_Path->setPlaceholderText(tr("My Drive root (new folders are created on upload)"));
 
-  auto* root = new QTreeWidgetItem(m_Tree, { tr("Meu Drive") });
+  auto* root = new QTreeWidgetItem(m_Tree, { tr("My Drive") });
   root->setData(0, Qt::UserRole, QString());
   root->setChildIndicatorPolicy(QTreeWidgetItem::ShowIndicator);
 
@@ -430,7 +431,7 @@ RemoteFolderDialog::RemoteFolderDialog(RcClient* rc, const QString& account, con
 
   auto* layout = new QVBoxLayout(this);
   layout->addWidget(m_Tree, 1);
-  layout->addWidget(new QLabel(tr("Pasta:")));
+  layout->addWidget(new QLabel(tr("Folder:")));
   layout->addWidget(m_Path);
   layout->addWidget(buttons);
   resize(480, 520);
@@ -444,7 +445,7 @@ QString RemoteFolderDialog::SelectedPath() const
 
 void RemoteFolderDialog::LoadChildren(QTreeWidgetItem* parent, const QString& path)
 {
-  auto* loading = new QTreeWidgetItem(parent, { tr("carregando…") });
+  auto* loading = new QTreeWidgetItem(parent, { tr("loading…") });
   loading->setDisabled(true);
   QJsonObject params{ { "fs", m_Account + ":" }, { "remote", path }, { "opt", QJsonObject{ { "dirsOnly", true } } } };
   m_Rc->Call("operations/list", params, this, [parent, loading](bool ok, const QJsonObject& res, const QString& err)
@@ -452,7 +453,7 @@ void RemoteFolderDialog::LoadChildren(QTreeWidgetItem* parent, const QString& pa
     delete loading;
     if (!ok)
     {
-      auto* e = new QTreeWidgetItem(parent, { QObject::tr("erro: %1").arg(err) });
+      auto* e = new QTreeWidgetItem(parent, { QObject::tr("error: %1").arg(err) });
       e->setDisabled(true);
       return;
     }
@@ -476,43 +477,36 @@ void RemoteFolderDialog::LoadChildren(QTreeWidgetItem* parent, const QString& pa
 ClientIdDialog::ClientIdDialog(const QString& account, const QString& email, QWidget* parent)
   : QDialog(parent)
 {
-  setWindowTitle(tr("Client ID próprio para \"%1\"").arg(account));
+  setWindowTitle(tr("Own client ID for \"%1\"").arg(account));
 
   auto* who = new QLabel(email.isEmpty()
-    ? tr("Remote <b>%1</b>. No navegador, entre com a conta Google que este remote deve usar.").arg(account.toHtmlEscaped())
-    : tr("Remote <b>%1</b>, conectado hoje a <b>%2</b>. No navegador, entre com <b>essa mesma conta</b> "
-         "— outra conta faria este remote passar a apontar para ela.").arg(account.toHtmlEscaped(), email.toHtmlEscaped()));
+    ? tr("Remote <b>%1</b>. In the browser, sign in with the Google account this remote should use.").arg(account.toHtmlEscaped())
+    : tr("Remote <b>%1</b>, currently connected to <b>%2</b>. In the browser, sign in with <b>that same "
+         "account</b> — a different account would make this remote point to it instead.").arg(account.toHtmlEscaped(), email.toHtmlEscaped()));
   who->setWordWrap(true);
   who->setTextFormat(Qt::RichText);
   who->setStyleSheet("QLabel { background: #e8f0fe; color: #174ea6; padding: 8px; border-radius: 4px; }");
 
   auto* help = new QLabel(tr(
-    "<p>Sem client ID próprio, o rclone usa um ID compartilhado por milhares de "
-    "pessoas e o Google limita fortemente a velocidade (erros 403). "
-    "Com o seu, a cota é só sua.</p>"
-    "<ol>"
-    "<li>Abra <a href=\"https://console.cloud.google.com/apis/library/drive.googleapis.com\">"
-    "a API do Google Drive no Google Cloud</a>, crie um projeto e clique em <b>Ativar</b>.</li>"
-    "<li>Em <a href=\"https://console.cloud.google.com/auth/overview\">Google Auth Platform</a>: "
-    "tipo <b>Externo</b>, preencha nome e e-mail.</li>"
-    "<li>Em <a href=\"https://console.cloud.google.com/auth/branding\">Branding</a> → "
-    "<b>Domínio do app</b> (sem isso o botão \"Publicar app\" fica cinza):"
-    "<ul>"
-    "<li>Página inicial: <code>https://alexandreafz.github.io/rclone-drive/</code></li>"
-    "<li>Política de privacidade: <code>https://alexandreafz.github.io/rclone-drive/privacidade.html</code></li>"
-    "<li>Domínios autorizados → Adicionar domínio: <code>alexandreafz.github.io</code></li>"
-    "</ul>"
-    "e clique em <b>Salvar</b>.</li>"
-    "<li>Em <a href=\"https://console.cloud.google.com/auth/audience\">Público-alvo</a> clique em "
-    "<b>Publicar app</b> → Confirmar (\"Em produção\"). <i>Não deixe em \"Teste\": nesse modo o Google "
-    "corta o acesso a cada 7 dias.</i> Não precisa pedir verificação para uso pessoal.</li>"
-    "<li>Em <a href=\"https://console.cloud.google.com/auth/clients\">Clientes</a>: "
-    "<b>Criar cliente</b> → tipo <b>App para computador</b>.</li>"
-    "<li>Cole abaixo o ID e a chave secreta gerados.</li>"
-    "</ol>"
-    "<p>Depois, um terminal abre para autorizar de novo no navegador. Como o app não é "
-    "verificado, o Google mostra um aviso: clique em <b>Avançado → Acessar (não seguro)</b>; "
-    "isso só acontece uma vez.</p>"));
+    "<p>Without its own client ID, rclone uses an ID shared by thousands of people, and Google "
+    "throttles it heavily (403 errors). With your own, the quota is yours alone.</p><ol><li>Open <a "
+    "href=\"https://console.cloud.google.com/apis/library/drive.googleapis.com\">the Google Drive API "
+    "in Google Cloud</a>, create a project and click <b>Enable</b>.</li><li>In <a "
+    "href=\"https://console.cloud.google.com/auth/overview\">Google Auth Platform</a>: type "
+    "<b>External</b>, fill in the name and email.</li><li>In <a "
+    "href=\"https://console.cloud.google.com/auth/branding\">Branding</a> → <b>App domain</b> "
+    "(without it the \"Publish app\" button stays greyed out):<ul><li>Application home page: "
+    "<code>https://alexandreafz.github.io/rclone-drive/</code></li><li>Application privacy policy "
+    "link: "
+    "<code>https://alexandreafz.github.io/rclone-drive/privacidade.html</code></li><li>Authorized "
+    "domains → Add domain: <code>alexandreafz.github.io</code></li></ul>and click "
+    "<b>Save</b>.</li><li>In <a href=\"https://console.cloud.google.com/auth/audience\">Audience</a> "
+    "click <b>Publish app</b> → Confirm (\"In production\"). <i>Don't leave it in \"Testing\": in that "
+    "mode Google cuts off access every 7 days.</i> Personal use needs no verification.</li><li>In "
+    "<a href=\"https://console.cloud.google.com/auth/clients\">Clients</a>: <b>Create client</b> → "
+    "type <b>Desktop app</b>.</li><li>Paste the generated ID and secret below.</li></ol><p>Then a "
+    "terminal opens to authorize again in the browser. Since the app is not verified, Google shows "
+    "a warning: click <b>Advanced → Go to … (unsafe)</b>; this only happens once.</p>"));
   help->setWordWrap(true);
   help->setOpenExternalLinks(true);
   help->setTextFormat(Qt::RichText);
@@ -524,7 +518,7 @@ ClientIdDialog::ClientIdDialog(const QString& account, const QString& email, QWi
 
   auto* form = new QFormLayout;
   form->addRow(tr("Client ID:"), m_Id);
-  form->addRow(tr("Chave secreta:"), m_Secret);
+  form->addRow(tr("Client secret:"), m_Secret);
 
   auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
   buttons->button(QDialogButtonBox::Ok)->setEnabled(false);
@@ -562,25 +556,25 @@ VersionsDialog::VersionsDialog(RcClient* rc, const QString& account, const QStri
   , m_Account(account)
   , m_Path(path)
 {
-  setWindowTitle(tr("Histórico de versões — %1").arg(QFileInfo(path).fileName()));
+  setWindowTitle(tr("Version history — %1").arg(QFileInfo(path).fileName()));
 
   m_List = new QTreeWidget;
-  m_List->setHeaderLabels({ tr("Versão de"), tr("Tamanho"), tr("Enviada por"), tr("Observação") });
+  m_List->setHeaderLabels({ tr("Version from"), tr("Size"), tr("Uploaded by"), tr("Note") });
   m_List->setRootIsDecorated(false);
   m_List->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
   m_List->header()->setSectionResizeMode(2, QHeaderView::Stretch);
-  m_Status = new QLabel(tr("Carregando…"));
+  m_Status = new QLabel(tr("Loading…"));
   m_Status->setWordWrap(true);
 
-  auto* hint = new QLabel(tr("O Google Drive guarda as versões anteriores por 30 dias (ou até 100 versões). "
-                             "Restaurar envia a versão escolhida como a mais nova; nenhuma versão é apagada."));
+  auto* hint = new QLabel(tr("Google Drive keeps previous versions for 30 days (or up to 100 versions). Restoring uploads "
+                             "the chosen version as the newest one; no version is deleted."));
   hint->setWordWrap(true);
   hint->setEnabled(false);
 
-  auto* download = new QPushButton(tr("Baixar esta versão…"));
-  auto* restore = new QPushButton(tr("Restaurar esta versão"));
-  auto* web = new QPushButton(tr("Abrir no navegador"));
-  auto* close = new QPushButton(tr("Fechar"));
+  auto* download = new QPushButton(tr("Download this version…"));
+  auto* restore = new QPushButton(tr("Restore this version"));
+  auto* web = new QPushButton(tr("Open in browser"));
+  auto* close = new QPushButton(tr("Close"));
   connect(download, &QPushButton::clicked, this, &VersionsDialog::DownloadSelected);
   connect(restore, &QPushButton::clicked, this, &VersionsDialog::RestoreSelected);
   connect(web, &QPushButton::clicked, this, [fileId]()
@@ -615,7 +609,7 @@ void VersionsDialog::Load()
   {
     if (!ok)
     {
-      m_Status->setText(tr("Não foi possível ler o histórico: %1").arg(err));
+      m_Status->setText(tr("Could not read the history: %1").arg(err));
       return;
     }
     const QJsonArray list = res["result"].toArray();
@@ -632,8 +626,8 @@ void VersionsDialog::Load()
       item->setText(1, locale.formattedDataSize(qint64(r["size"].toDouble()), 1, QLocale::DataSizeSIFormat));
       item->setText(2, r["user"].toString());
       QStringList notes;
-      if (i == list.size() - 1) notes << tr("versão atual");
-      if (r["keepForever"].toBool()) notes << tr("guardada para sempre");
+      if (i == list.size() - 1) notes << tr("current version");
+      if (r["keepForever"].toBool()) notes << tr("kept forever");
       item->setText(3, notes.join(", "));
       if (i == list.size() - 1)
       {
@@ -643,7 +637,7 @@ void VersionsDialog::Load()
       }
     }
     if (m_List->topLevelItemCount() > 0) m_List->setCurrentItem(m_List->topLevelItem(0));
-    m_Status->setText(tr("%n versão(ões).", nullptr, int(list.size())));
+    m_Status->setText(tr("%n version(s).", nullptr, int(list.size())));
   });
 }
 
@@ -661,15 +655,15 @@ void VersionsDialog::DownloadSelected()
   const QString stamp = m_List->currentItem()->data(0, Qt::UserRole + 1).toString().left(16).replace(':', 'h').replace('T', '_');
   const QString suggestion = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) + "/" +
                              fi.completeBaseName() + " (" + stamp + ")" + (fi.suffix().isEmpty() ? "" : "." + fi.suffix());
-  const QString dst = QFileDialog::getSaveFileName(this, tr("Salvar versão como"), suggestion);
+  const QString dst = QFileDialog::getSaveFileName(this, tr("Save version as"), suggestion);
   if (dst.isEmpty()) return;
-  m_Status->setText(tr("Baixando…"));
+  m_Status->setText(tr("Downloading…"));
   QJsonObject params{ { "command", "getrevision" }, { "fs", m_Account + ":" }, { "arg", QJsonArray{ m_Path, id, dst } } };
   m_Rc->Call(
     "backend/command", params, this,
     [this, dst](bool ok, const QJsonObject&, const QString& err)
     {
-      m_Status->setText(ok ? tr("Salva em %1").arg(dst) : tr("Erro: %1").arg(err));
+      m_Status->setText(ok ? tr("Saved to %1").arg(dst) : tr("Error: %1").arg(err));
     },
     0);
 }
@@ -680,12 +674,12 @@ void VersionsDialog::RestoreSelected()
   if (!item) return;
   if (m_List->indexOfTopLevelItem(item) == 0)
   {
-    m_Status->setText(tr("Essa já é a versão atual."));
+    m_Status->setText(tr("That is already the current version."));
     return;
   }
-  if (QMessageBox::question(this, tr("Restaurar versão"),
-                            tr("Enviar a versão de %1 como a versão atual de \"%2\"?\n\n"
-                               "A versão atual continua no histórico.")
+  if (QMessageBox::question(this, tr("Restore version"),
+                            tr("Upload the version from %1 as the current version of \"%2\"?\n\nThe current version stays in the "
+                               "history.")
                               .arg(item->text(0), QFileInfo(m_Path).fileName())) != QMessageBox::Yes)
     return;
 
@@ -694,7 +688,7 @@ void VersionsDialog::RestoreSelected()
   QDir().mkpath(dir);
   const QString name = QFileInfo(m_Path).fileName();
   const QString tmp = dir + "/" + name;
-  m_Status->setText(tr("Baixando a versão…"));
+  m_Status->setText(tr("Downloading the version…"));
   QJsonObject get{ { "command", "getrevision" }, { "fs", m_Account + ":" }, { "arg", QJsonArray{ m_Path, SelectedId(), tmp } } };
   m_Rc->Call(
     "backend/command", get, this,
@@ -702,10 +696,10 @@ void VersionsDialog::RestoreSelected()
     {
       if (!ok)
       {
-        m_Status->setText(tr("Erro: %1").arg(err));
+        m_Status->setText(tr("Error: %1").arg(err));
         return;
       }
-      m_Status->setText(tr("Enviando como versão atual…"));
+      m_Status->setText(tr("Uploading as the current version…"));
       QJsonObject copy{ { "srcFs", dir }, { "srcRemote", name }, { "dstFs", m_Account + ":" }, { "dstRemote", m_Path } };
       m_Rc->Call(
         "operations/copyfile", copy, this,
@@ -714,12 +708,12 @@ void VersionsDialog::RestoreSelected()
           QDir(dir).removeRecursively();
           if (!ok)
           {
-            m_Status->setText(tr("Erro: %1").arg(err));
+            m_Status->setText(tr("Error: %1").arg(err));
             return;
           }
           emit Restored();
           Load();
-          m_Status->setText(tr("Versão restaurada."));
+          m_Status->setText(tr("Version restored."));
         },
         0);
     },

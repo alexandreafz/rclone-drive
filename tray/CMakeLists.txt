@@ -8,7 +8,7 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Network Concurrent)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Network Concurrent LinguistTools)
 
 add_executable(drive-tray
   main.cpp
@@ -26,4 +26,6 @@ add_executable(drive-tray
 )
 target_compile_options(drive-tray PRIVATE -Wall -Wextra)
 target_link_libraries(drive-tray PRIVATE Qt6::Widgets Qt6::Network Qt6::Concurrent)
+# English in the code; translations are compiled into the binary (:/i18n)
+qt_add_translations(drive-tray TS_FILES translations/drive-tray_pt_BR.ts)
 install(TARGETS drive-tray RUNTIME DESTINATION bin)

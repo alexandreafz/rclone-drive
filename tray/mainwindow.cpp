@@ -86,7 +86,7 @@ static QString DestinationOf(const QJsonObject& t)
   // "Conta:caminho" -> "Conta: caminho" (raiz = Meu Drive)
   const int colon = dst.indexOf(':');
   const QString path = dst.mid(colon + 1);
-  return dst.left(colon) + ": " + (path.isEmpty() ? QObject::tr("Meu Drive") : path);
+  return dst.left(colon) + ": " + (path.isEmpty() ? QObject::tr("My Drive") : path);
 }
 
 static QString ShellQuote(const QString& s)
@@ -108,10 +108,10 @@ MainWindow::MainWindow(RcloneService* service, BackupManager* backups, QWidget* 
   m_Tabs = new QTabWidget;
   m_Browser = new DriveBrowser(m_Service, m_Backups);
   m_BackupsTab = BuildBackupsTab();
-  m_Tabs->addTab(BuildActivityTab(), tr("Atividade"));
-  m_Tabs->addTab(m_Browser, tr("Arquivos do Drive"));
-  m_Tabs->addTab(m_BackupsTab, tr("Backups automáticos"));
-  m_Tabs->addTab(BuildSettingsTab(), tr("Configurações"));
+  m_Tabs->addTab(BuildActivityTab(), tr("Activity"));
+  m_Tabs->addTab(m_Browser, tr("Drive Files"));
+  m_Tabs->addTab(m_BackupsTab, tr("Automatic Backups"));
+  m_Tabs->addTab(BuildSettingsTab(), tr("Settings"));
   auto* layout = new QVBoxLayout(this);
   layout->addWidget(m_Tabs);
 
@@ -150,9 +150,9 @@ MainWindow::MainWindow(RcloneService* service, BackupManager* backups, QWidget* 
   connect(m_Backups, &BackupManager::Notify, this, &MainWindow::ShowNotification);
   connect(m_Backups, &BackupManager::WatchLimitReached, this, [this]()
   {
-    ShowNotification(tr("Muitas pastas para observar"),
-                     tr("O limite do inotify foi atingido; mudanças em algumas pastas só serão "
-                        "enviadas no intervalo de conferência."),
+    ShowNotification(tr("Too many folders to watch"),
+                     tr("The inotify limit was reached; changes in some folders will only be uploaded at the check "
+                        "interval."),
                      true);
   });
 
@@ -177,13 +177,13 @@ QWidget* MainWindow::BuildActivityTab()
     if (link.startsWith("http")) QDesktopServices::openUrl(QUrl(link));
     else if (link == "#clientid") OpenClientIdDialog(account);
     else if (link == "#reconnect")
-      RunInTerminal(tr("Reconectar %1").arg(account),
+      RunInTerminal(tr("Reconnect %1").arg(account),
                     QString("%1 config reconnect %2").arg(ShellQuote(RcloneService::BinaryPath()), ShellQuote(account + ":")),
                     account);
   });
   m_Quota = new QProgressBar;
   m_Quota->setTextVisible(true);
-  m_Quota->setFormat(tr("espaço: carregando…"));
+  m_Quota->setFormat(tr("storage: loading…"));
   m_Quota->setRange(0, 1000);
   m_Quota->setValue(0);
 
@@ -192,19 +192,19 @@ QWidget* MainWindow::BuildActivityTab()
   m_ClientIdWarning->setTextFormat(Qt::RichText);
   m_ClientIdWarning->setStyleSheet("QLabel { background: #fff4ce; color: #4d3800; padding: 8px; border-radius: 4px; }");
   m_ClientIdWarning->setText(tr(
-    "<b>Esta conta usa o client ID compartilhado do rclone</b>, que o Google limita muito "
-    "(é a causa mais comum de envio lento). <a href=\"#clientid\">Configurar client ID próprio…</a>"));
+    "<b>This account uses rclone's shared client ID</b>, which Google throttles heavily (the most "
+    "common cause of slow uploads). <a href=\"#clientid\">Set up your own client ID…</a>"));
   m_ClientIdWarning->hide();
   connect(m_ClientIdWarning, &QLabel::linkActivated, this, [this]() { OpenClientIdDialog(m_Settings.account); });
 
-  m_Status = new QLabel(tr("Iniciando…"));
+  m_Status = new QLabel(tr("Starting…"));
   QFont f = m_Status->font();
   f.setPointSizeF(f.pointSizeF() * 1.15);
   f.setBold(true);
   m_Status->setFont(f);
 
   m_Transfers = new QTreeWidget;
-  m_Transfers->setHeaderLabels({ tr("Transferindo agora"), tr("Para"), tr("Progresso"), tr("Velocidade"), tr("Falta") });
+  m_Transfers->setHeaderLabels({ tr("Transferring now"), tr("To"), tr("Progress"), tr("Speed"), tr("Remaining") });
   m_Transfers->setRootIsDecorated(false);
   // nome com largura própria; "Para" ocupa o resto
   m_Transfers->setColumnWidth(0, 230);
@@ -220,37 +220,37 @@ QWidget* MainWindow::BuildActivityTab()
     if (!group.startsWith("job/")) return;
     const qint64 jobId = group.mid(4).toLongLong();
     QMenu menu(this);
-    menu.addAction(tr("Cancelar este envio"), this, [this, jobId]() { m_Backups->CancelJob(jobId); });
+    menu.addAction(tr("Cancel this upload"), this, [this, jobId]() { m_Backups->CancelJob(jobId); });
     menu.exec(m_Transfers->viewport()->mapToGlobal(pos));
   });
 
   m_Done = new QTreeWidget;
-  m_Done->setHeaderLabels({ tr("Concluídos recentemente"), tr("Para"), tr("Tamanho"), tr("Quando"), tr("Situação") });
+  m_Done->setHeaderLabels({ tr("Recently completed"), tr("To"), tr("Size"), tr("When"), tr("Status") });
   m_Done->setColumnWidth(0, 230);
   m_Done->setRootIsDecorated(false);
   m_Done->header()->setSectionResizeMode(1, QHeaderView::Stretch);
 
-  auto* cancelAll = new QPushButton(tr("Cancelar tudo"));
-  cancelAll->setToolTip(tr("Interrompe as transferências em andamento e esvazia a fila"));
+  auto* cancelAll = new QPushButton(tr("Cancel all"));
+  cancelAll->setToolTip(tr("Stops the running transfers and empties the queue"));
   connect(cancelAll, &QPushButton::clicked, this, [this]()
   {
     if (!m_Backups->IsBusy()) return;
-    if (QMessageBox::question(this, tr("Cancelar"),
-                              tr("Interromper todas as transferências em andamento e esvaziar a fila?\n\n"
-                                 "Os backups automáticos tentam de novo no próximo ciclo.")) == QMessageBox::Yes)
+    if (QMessageBox::question(this, tr("Cancel"),
+                              tr("Stop all running transfers and empty the queue?\n\nAutomatic backups will try again on the next "
+                                 "cycle.")) == QMessageBox::Yes)
       m_Backups->CancelAll();
   });
-  m_PauseButton = new QPushButton(tr("Pausar backups"));
+  m_PauseButton = new QPushButton(tr("Pause backups"));
   connect(m_PauseButton, &QPushButton::clicked, this, [this]() { m_Backups->SetPaused(!m_Backups->IsPaused()); });
-  auto* sendFiles = new QPushButton(tr("Enviar arquivos…"));
+  auto* sendFiles = new QPushButton(tr("Upload files…"));
   connect(sendFiles, &QPushButton::clicked, this, [this]() { PickAndUpload(false); });
-  auto* sendFolder = new QPushButton(tr("Enviar pasta…"));
+  auto* sendFolder = new QPushButton(tr("Upload folder…"));
   connect(sendFolder, &QPushButton::clicked, this, [this]() { PickAndUpload(true); });
-  auto* openWeb = new QPushButton(tr("Abrir o Drive no navegador"));
+  auto* openWeb = new QPushButton(tr("Open Drive in the browser"));
   connect(openWeb, &QPushButton::clicked, this, []() { QDesktopServices::openUrl(QUrl("https://drive.google.com/")); });
 
   auto* top = new QHBoxLayout;
-  top->addWidget(new QLabel(tr("Conta:")));
+  top->addWidget(new QLabel(tr("Account:")));
   top->addWidget(m_ActiveAccount);
   top->addWidget(m_Quota, 1);
 
@@ -262,8 +262,8 @@ QWidget* MainWindow::BuildActivityTab()
   buttons->addWidget(m_PauseButton);
   buttons->addWidget(cancelAll);
 
-  auto* hint = new QLabel(tr("Dica: arraste arquivos ou pastas para esta janela para enviá-los ao Drive "
-                             "(na aba Arquivos do Drive, vão para a pasta aberta)."));
+  auto* hint = new QLabel(tr("Tip: drag files or folders onto this window to upload them to Drive (in the Drive Files tab, "
+                             "they go to the open folder)."));
   hint->setEnabled(false);
 
   auto* layout = new QVBoxLayout(w);
@@ -282,7 +282,7 @@ QWidget* MainWindow::BuildBackupsTab()
 
   m_BackupList = new QTreeWidget;
   m_BackupList->setHeaderLabels(
-    { tr("Item"), tr("Tamanho"), tr("Destino no Drive"), tr("Modo"), tr("Automático"), tr("Último backup"), tr("Situação") });
+    { tr("Item"), tr("Size"), tr("Drive destination"), tr("Mode"), tr("Automatic"), tr("Last backup"), tr("Status") });
   m_BackupList->setRootIsDecorated(false);
   m_BackupList->setSelectionMode(QAbstractItemView::ExtendedSelection);
   m_BackupList->header()->setSectionResizeMode(QHeaderView::Interactive);
@@ -302,25 +302,25 @@ QWidget* MainWindow::BuildBackupsTab()
   sizeTimer->start();
   connect(m_BackupList, &QTreeWidget::itemDoubleClicked, this, &MainWindow::EditSelectedBackups);
 
-  auto* addFolder = new QPushButton(tr("Adicionar pasta…"));
+  auto* addFolder = new QPushButton(tr("Add folder…"));
   connect(addFolder, &QPushButton::clicked, this, [this]()
   {
-    const QString dir = QFileDialog::getExistingDirectory(this, tr("Pasta para backup automático"), QDir::homePath());
+    const QString dir = QFileDialog::getExistingDirectory(this, tr("Folder for automatic backup"), QDir::homePath());
     if (!dir.isEmpty()) AddBackup({ dir });
   });
-  auto* addFiles = new QPushButton(tr("Adicionar arquivos…"));
+  auto* addFiles = new QPushButton(tr("Add files…"));
   connect(addFiles, &QPushButton::clicked, this, [this]()
   {
-    const QStringList files = QFileDialog::getOpenFileNames(this, tr("Arquivos para backup automático"), QDir::homePath());
+    const QStringList files = QFileDialog::getOpenFileNames(this, tr("Files for automatic backup"), QDir::homePath());
     if (!files.isEmpty()) AddBackup(files);
   });
-  auto* edit = new QPushButton(tr("Editar…"));
+  auto* edit = new QPushButton(tr("Edit…"));
   connect(edit, &QPushButton::clicked, this, &MainWindow::EditSelectedBackups);
-  auto* remove = new QPushButton(tr("Remover"));
+  auto* remove = new QPushButton(tr("Remove"));
   connect(remove, &QPushButton::clicked, this, &MainWindow::RemoveSelectedBackups);
-  auto* runSel = new QPushButton(tr("Fazer backup agora"));
+  auto* runSel = new QPushButton(tr("Back up now"));
   connect(runSel, &QPushButton::clicked, this, &MainWindow::RunSelectedBackups);
-  auto* runAll = new QPushButton(tr("Todos agora"));
+  auto* runAll = new QPushButton(tr("All now"));
   connect(runAll, &QPushButton::clicked, this, [this]() { m_Backups->RunAll(true); });
 
   auto* buttons = new QHBoxLayout;
@@ -333,8 +333,8 @@ QWidget* MainWindow::BuildBackupsTab()
   buttons->addWidget(runAll);
 
   auto* hint = new QLabel(tr(
-    "As mudanças são enviadas automaticamente alguns segundos depois de acontecerem, e tudo é conferido "
-    "de novo no intervalo de cada item. Arraste pastas ou arquivos para esta aba para adicioná-los."));
+    "Changes are uploaded automatically a few seconds after they happen, and everything is checked "
+    "again at each item's interval. Drag folders or files onto this tab to add them."));
   hint->setWordWrap(true);
   hint->setEnabled(false);
 
@@ -351,9 +351,9 @@ QWidget* MainWindow::BuildSettingsTab()
 
   // conta
   m_AccountCombo = new QComboBox;
-  auto* addAccount = new QPushButton(tr("Adicionar conta…"));
-  auto* reconnect = new QPushButton(tr("Reconectar"));
-  auto* clientId = new QPushButton(tr("Client ID próprio…"));
+  auto* addAccount = new QPushButton(tr("Add account…"));
+  auto* reconnect = new QPushButton(tr("Reconnect"));
+  auto* clientId = new QPushButton(tr("Own client ID…"));
   auto* accRow = new QHBoxLayout;
   accRow->addWidget(m_AccountCombo, 1);
   // a conta escolhida aqui passa a ser a ativa na hora
@@ -364,15 +364,15 @@ QWidget* MainWindow::BuildSettingsTab()
   accRow->addWidget(addAccount);
   accRow->addWidget(reconnect);
   accRow->addWidget(clientId);
-  auto* deleteAccount = new QPushButton(tr("Excluir conta…"));
+  auto* deleteAccount = new QPushButton(tr("Delete account…"));
   accRow->addWidget(deleteAccount);
   connect(deleteAccount, &QPushButton::clicked, this, [this]()
   {
     DeleteAccount(m_AccountCombo->currentData().toString());
   });
   m_UploadDir = new QLineEdit;
-  m_UploadDir->setPlaceholderText(tr("raiz do Meu Drive"));
-  auto* browseUpload = new QPushButton(tr("Escolher…"));
+  m_UploadDir->setPlaceholderText(tr("My Drive root"));
+  auto* browseUpload = new QPushButton(tr("Choose…"));
   auto* upRow = new QHBoxLayout;
   upRow->addWidget(m_UploadDir, 1);
   upRow->addWidget(browseUpload);
@@ -380,13 +380,13 @@ QWidget* MainWindow::BuildSettingsTab()
   auto* accBox = new QGroupBox(tr("Google Drive"));
   auto* accLayout = new QVBoxLayout(accBox);
   auto* accForm = new QFormLayout;
-  accForm->addRow(tr("Conta:"), accRow);
+  accForm->addRow(tr("Account:"), accRow);
   accLayout->addLayout(accForm);
   // fora do QFormLayout: rótulos com quebra de linha ficam cortados dentro dele
   accLayout->addWidget(m_AccountDetails);
   accLayout->addWidget(m_ClientIdWarning);
   auto* upForm = new QFormLayout;
-  upForm->addRow(tr("Envios avulsos para:"), upRow);
+  upForm->addRow(tr("One-off uploads to:"), upRow);
   accLayout->addLayout(upForm);
 
   connect(browseUpload, &QPushButton::clicked, this, [this]()
@@ -397,26 +397,26 @@ QWidget* MainWindow::BuildSettingsTab()
   connect(addAccount, &QPushButton::clicked, this, [this]()
   {
     bool ok = false;
-    const QString name = QInputDialog::getText(this, tr("Adicionar conta"),
-                                               tr("Nome para a conta (sem espaços, ex.: Pessoal):"),
+    const QString name = QInputDialog::getText(this, tr("Add account"),
+                                               tr("Name for the account (no spaces, e.g. Personal):"),
                                                QLineEdit::Normal, QString(), &ok)
                            .trimmed();
     if (!ok || name.isEmpty()) return;
     if (name.contains(QRegularExpression("[^A-Za-z0-9_.-]")))
     {
-      QMessageBox::warning(this, tr("Nome inválido"), tr("Use só letras, números, ponto, hífen ou sublinhado."));
+      QMessageBox::warning(this, tr("Invalid name"), tr("Use only letters, digits, dot, hyphen or underscore."));
       return;
     }
     QString extra;
-    if (QMessageBox::question(this, tr("Client ID próprio"),
-                              tr("Quer usar um client ID próprio do Google Cloud? É o que deixa o envio "
-                                 "rápido (recomendado).")) == QMessageBox::Yes)
+    if (QMessageBox::question(this, tr("Own client ID"),
+                              tr("Do you want to use your own Google Cloud client ID? It is what makes uploads fast "
+                                 "(recommended).")) == QMessageBox::Yes)
     {
       ClientIdDialog dlg(name, QString(), this);
       if (dlg.exec() != QDialog::Accepted) return;
       extra = QString(" client_id=%1 client_secret=%2").arg(ShellQuote(dlg.ClientId()), ShellQuote(dlg.ClientSecret()));
     }
-    RunInTerminal(tr("Adicionar conta %1").arg(name),
+    RunInTerminal(tr("Add account %1").arg(name),
                   QString("%1 config create %2 drive scope=drive%3")
                     .arg(ShellQuote(RcloneService::BinaryPath()), ShellQuote(name), extra),
                   name);
@@ -425,7 +425,7 @@ QWidget* MainWindow::BuildSettingsTab()
   {
     const QString account = m_AccountCombo->currentData().toString();
     if (account.isEmpty()) return;
-    RunInTerminal(tr("Reconectar %1").arg(account),
+    RunInTerminal(tr("Reconnect %1").arg(account),
                   QString("%1 config reconnect %2").arg(ShellQuote(RcloneService::BinaryPath()), ShellQuote(account + ":")),
                   account);
   });
@@ -435,10 +435,10 @@ QWidget* MainWindow::BuildSettingsTab()
   });
 
   // inicialização
-  m_Autostart = new QCheckBox(tr("Iniciar junto com o sistema (direto na bandeja)"));
-  m_StartMinimized = new QCheckBox(tr("Ao abrir, ficar só na bandeja (sem mostrar a janela)"));
-  m_NotifySuccess = new QCheckBox(tr("Avisar quando um envio manual terminar"));
-  auto* startBox = new QGroupBox(tr("Inicialização e avisos"));
+  m_Autostart = new QCheckBox(tr("Start with the system (straight to the tray)"));
+  m_StartMinimized = new QCheckBox(tr("When opened, stay in the tray (without showing the window)"));
+  m_NotifySuccess = new QCheckBox(tr("Notify when a manual upload finishes"));
+  auto* startBox = new QGroupBox(tr("Startup and notifications"));
   auto* startLayout = new QVBoxLayout(startBox);
   startLayout->addWidget(m_Autostart);
   startLayout->addWidget(m_StartMinimized);
@@ -446,21 +446,21 @@ QWidget* MainWindow::BuildSettingsTab()
 
   // ícone da bandeja
   m_TrayIconStyle = new QComboBox;
-  m_TrayIconStyle->addItem(tr("Colorido (nuvem azul)"), "color");
-  m_TrayIconStyle->addItem(tr("Monocromático, na cor do tema (como os outros ícones)"), "theme");
-  m_TrayIconStyle->addItem(tr("Monocromático preto"), "black");
-  m_TrayIconStyle->addItem(tr("Monocromático branco"), "white");
-  m_TrayIconStyle->addItem(tr("Imagem personalizada"), "custom");
+  m_TrayIconStyle->addItem(tr("Color (blue cloud)"), "color");
+  m_TrayIconStyle->addItem(tr("Monochrome, in the theme color (like the other icons)"), "theme");
+  m_TrayIconStyle->addItem(tr("Monochrome black"), "black");
+  m_TrayIconStyle->addItem(tr("Monochrome white"), "white");
+  m_TrayIconStyle->addItem(tr("Custom image"), "custom");
   m_TrayIconFile = new QLineEdit;
-  m_TrayIconFile->setPlaceholderText(tr("arquivo .png ou .svg"));
-  auto* pickIcon = new QPushButton(tr("Escolher imagem…"));
+  m_TrayIconFile->setPlaceholderText(tr(".png or .svg file"));
+  auto* pickIcon = new QPushButton(tr("Choose image…"));
   auto* iconFileRow = new QHBoxLayout;
   iconFileRow->addWidget(m_TrayIconFile, 1);
   iconFileRow->addWidget(pickIcon);
-  auto* iconBox = new QGroupBox(tr("Ícone da bandeja"));
+  auto* iconBox = new QGroupBox(tr("Tray icon"));
   auto* iconForm = new QFormLayout(iconBox);
-  iconForm->addRow(tr("Estilo:"), m_TrayIconStyle);
-  iconForm->addRow(tr("Imagem:"), iconFileRow);
+  iconForm->addRow(tr("Style:"), m_TrayIconStyle);
+  iconForm->addRow(tr("Image:"), iconFileRow);
   auto updateIconFile = [this, pickIcon]()
   {
     const bool custom = m_TrayIconStyle->currentData().toString() == "custom";
@@ -470,8 +470,8 @@ QWidget* MainWindow::BuildSettingsTab()
   connect(m_TrayIconStyle, &QComboBox::currentIndexChanged, this, updateIconFile);
   connect(pickIcon, &QPushButton::clicked, this, [this]()
   {
-    const QString file = QFileDialog::getOpenFileName(this, tr("Imagem do ícone"), QDir::homePath(),
-                                                      tr("Imagens (*.png *.svg *.svgz *.jpg *.ico *.xpm)"));
+    const QString file = QFileDialog::getOpenFileName(this, tr("Icon image"), QDir::homePath(),
+                                                      tr("Images (*.png *.svg *.svgz *.jpg *.ico *.xpm)"));
     if (!file.isEmpty()) m_TrayIconFile->setText(file);
   });
 
@@ -483,46 +483,46 @@ QWidget* MainWindow::BuildSettingsTab()
   m_Chunk = new QComboBox;
   for (int mib : { 8, 16, 32, 64, 128, 256 }) m_Chunk->addItem(QString("%1 MiB").arg(mib), mib);
   m_Bwlimit = new QLineEdit;
-  m_Bwlimit->setPlaceholderText(tr("sem limite (ex.: 5M = 5 MB/s)"));
+  m_Bwlimit->setPlaceholderText(tr("no limit (e.g. 5M = 5 MB/s)"));
   m_DefaultInterval = new QSpinBox;
   m_DefaultInterval->setRange(0, 7 * 24 * 60);
   m_DefaultInterval->setSuffix(tr(" min"));
-  m_DefaultInterval->setSpecialValueText(tr("só por mudanças"));
-  auto* perfBox = new QGroupBox(tr("Desempenho"));
+  m_DefaultInterval->setSpecialValueText(tr("on changes only"));
+  auto* perfBox = new QGroupBox(tr("Performance"));
   auto* perfForm = new QFormLayout(perfBox);
-  perfForm->addRow(tr("Arquivos em paralelo:"), m_Transfers_);
-  perfForm->addRow(tr("Verificações em paralelo:"), m_Checkers);
-  perfForm->addRow(tr("Tamanho do pedaço:"), m_Chunk);
-  perfForm->addRow(tr("Limite de banda:"), m_Bwlimit);
-  perfForm->addRow(tr("Conferência padrão dos backups:"), m_DefaultInterval);
-  auto* perfHint = new QLabel(tr("Pedaços maiores enviam arquivos grandes mais rápido; cada envio em "
-                                 "andamento usa um pedaço de memória."));
+  perfForm->addRow(tr("Parallel files:"), m_Transfers_);
+  perfForm->addRow(tr("Parallel checks:"), m_Checkers);
+  perfForm->addRow(tr("Chunk size:"), m_Chunk);
+  perfForm->addRow(tr("Bandwidth limit:"), m_Bwlimit);
+  perfForm->addRow(tr("Default backup check interval:"), m_DefaultInterval);
+  auto* perfHint = new QLabel(tr("Larger chunks upload big files faster; each running upload uses one chunk of memory."));
   perfHint->setWordWrap(true);
   perfHint->setEnabled(false);
   perfForm->addRow(perfHint);
 
   // montagem
-  m_MountEnabled = new QCheckBox(tr("Mostrar o Drive como uma pasta (arquivos baixados sob demanda)"));
+  m_MountEnabled = new QCheckBox(tr("Show Drive as a folder (files downloaded on demand)"));
   m_MountPath = new QLineEdit;
-  auto* mountBox = new QGroupBox(tr("Pasta do Drive"));
+  auto* mountBox = new QGroupBox(tr("Drive folder"));
   auto* mountForm = new QFormLayout(mountBox);
   mountForm->addRow(m_MountEnabled);
-  mountForm->addRow(tr("Local:"), m_MountPath);
+  mountForm->addRow(tr("Location:"), m_MountPath);
   m_CacheMax = new QSpinBox;
   m_CacheMax->setRange(1, 1000);
   m_CacheMax->setSuffix(" GB");
   m_CacheUsage = new QLabel;
-  auto* clearCache = new QPushButton(tr("Limpar cache"));
+  auto* clearCache = new QPushButton(tr("Clear cache"));
   auto* cacheRow = new QHBoxLayout;
   cacheRow->addWidget(m_CacheMax);
   cacheRow->addWidget(m_CacheUsage, 1);
   cacheRow->addWidget(clearCache);
-  mountForm->addRow(tr("Espaço máximo do cache:"), cacheRow);
+  mountForm->addRow(tr("Maximum cache size:"), cacheRow);
   auto* cacheHint = new QLabel(tr(
-    "Nada é baixado ao montar: só os arquivos que algum programa abre (inclusive para gerar miniaturas) "
-    "vão para o cache, e só as partes lidas. Acima do limite, os menos usados saem primeiro; um arquivo "
-    "aberto ou ainda sendo enviado nunca é removido, então um arquivo maior que o limite funciona, e o "
-    "cache volta ao limite quando ele é fechado. O cache também nunca deixa o disco com menos de 2 GB livres."));
+    "Nothing is downloaded when mounting: only files some program opens (including to make "
+    "thumbnails) go into the cache, and only the parts that are read. Above the limit, the least "
+    "used go first; a file that is open or still uploading is never removed, so a file larger than "
+    "the limit works, and the cache goes back under the limit once it is closed. The cache also "
+    "never leaves the disk with less than 2 GB free."));
   cacheHint->setWordWrap(true);
   cacheHint->setEnabled(false);
   mountForm->addRow(cacheHint);
@@ -530,8 +530,8 @@ QWidget* MainWindow::BuildSettingsTab()
   {
     if (m_Mounted)
     {
-      QMessageBox::information(this, tr("Limpar cache"),
-                               tr("Desmarque \"Mostrar o Drive como uma pasta\" e salve antes de limpar o cache."));
+      QMessageBox::information(this, tr("Clear cache"),
+                               tr("Uncheck \"Show Drive as a folder\" and save before clearing the cache."));
       return;
     }
     QDir(AppSettings::CacheDir() + "/vfs").removeRecursively();
@@ -539,12 +539,12 @@ QWidget* MainWindow::BuildSettingsTab()
     UpdateCacheUsage();
   });
 
-  auto* save = new QPushButton(tr("Salvar"));
+  auto* save = new QPushButton(tr("Save"));
   save->setDefault(true);
   connect(save, &QPushButton::clicked, this, &MainWindow::ApplySettings);
-  auto* revert = new QPushButton(tr("Desfazer alterações"));
+  auto* revert = new QPushButton(tr("Undo changes"));
   connect(revert, &QPushButton::clicked, this, &MainWindow::LoadSettingsIntoForm);
-  auto* log = new QPushButton(tr("Ver log"));
+  auto* log = new QPushButton(tr("View log"));
   connect(log, &QPushButton::clicked, this, []() { QDesktopServices::openUrl(QUrl::fromLocalFile(AppSettings::LogPath())); });
   auto* buttons = new QHBoxLayout;
   buttons->addWidget(log);
@@ -579,28 +579,28 @@ void MainWindow::BuildTray()
   m_Tray = new QSystemTrayIcon(MakeTrayIcon(TrayState::Offline), this);
   m_TrayMenu = new QMenu(this);
 
-  m_StatusAction = m_TrayMenu->addAction(tr("Iniciando…"));
+  m_StatusAction = m_TrayMenu->addAction(tr("Starting…"));
   m_StatusAction->setEnabled(false);
   m_TrayMenu->addSeparator();
-  m_TrayMenu->addAction(tr("Abrir painel"), this, &MainWindow::ShowAndRaise);
-  m_TrayMenu->addAction(tr("Enviar arquivos…"), this, [this]() { PickAndUpload(false); });
-  m_TrayMenu->addAction(tr("Enviar pasta…"), this, [this]() { PickAndUpload(true); });
-  m_TrayMenu->addAction(tr("Fazer todos os backups agora"), this, [this]() { m_Backups->RunAll(true); });
-  m_PauseAction = m_TrayMenu->addAction(tr("Pausar backups"), this, [this]() { m_Backups->SetPaused(!m_Backups->IsPaused()); });
+  m_TrayMenu->addAction(tr("Open panel"), this, &MainWindow::ShowAndRaise);
+  m_TrayMenu->addAction(tr("Upload files…"), this, [this]() { PickAndUpload(false); });
+  m_TrayMenu->addAction(tr("Upload folder…"), this, [this]() { PickAndUpload(true); });
+  m_TrayMenu->addAction(tr("Run all backups now"), this, [this]() { m_Backups->RunAll(true); });
+  m_PauseAction = m_TrayMenu->addAction(tr("Pause backups"), this, [this]() { m_Backups->SetPaused(!m_Backups->IsPaused()); });
   m_TrayMenu->addSeparator();
-  m_OpenMountAction = m_TrayMenu->addAction(tr("Abrir pasta do Drive"), this, [this]()
+  m_OpenMountAction = m_TrayMenu->addAction(tr("Open Drive folder"), this, [this]()
   {
     QDesktopServices::openUrl(QUrl::fromLocalFile(m_Settings.mountPath));
   });
   m_OpenMountAction->setVisible(false);
-  m_TrayMenu->addAction(tr("Abrir o Drive no navegador"), this, []()
+  m_TrayMenu->addAction(tr("Open Drive in the browser"), this, []()
   {
     QDesktopServices::openUrl(QUrl("https://drive.google.com/"));
   });
   m_TrayMenu->addSeparator();
   m_ReconnectAction = m_TrayMenu->addAction(QString(), this, [this]() { Reconnect(m_NotifiedAccount); });
   m_ReconnectAction->setVisible(false);
-  m_TrayMenu->addAction(tr("Sair"), this, &MainWindow::Quit);
+  m_TrayMenu->addAction(tr("Quit"), this, &MainWindow::Quit);
   // clique no aviso de conexão: abre as Configurações (onde está o Reconectar)
   connect(m_Tray, &QSystemTrayIcon::messageClicked, this, [this]()
   {
@@ -660,8 +660,8 @@ void MainWindow::closeEvent(QCloseEvent* event)
 void MainWindow::Quit()
 {
   if (m_Backups->IsBusy() &&
-      QMessageBox::question(this, tr("Sair"),
-                            tr("Há envios em andamento. Eles serão interrompidos e retomados na próxima vez. Sair mesmo assim?")) !=
+      QMessageBox::question(this, tr("Quit"),
+                            tr("Uploads are in progress. They will be stopped and resumed next time. Quit anyway?")) !=
         QMessageBox::Yes)
   {
     return;
@@ -748,9 +748,9 @@ void MainWindow::CheckConnections()
     {
       h.expiryWarnedAt = now;
       m_NotifiedAccount = account;
-      TrayMessage(tr("O acesso ao Google vai expirar"),
-                          tr("A conta \"%1\" perde o acesso em %2. Clique para reconectar (e publique o app no "
-                             "Google Cloud para não expirar mais).")
+      TrayMessage(tr("Google access is about to expire"),
+                          tr("Account \"%1\" loses access on %2. Click to reconnect (and publish the app in Google Cloud so it "
+                             "stops expiring).")
                             .arg(account, QLocale().toString(when.toLocalTime(), QLocale::ShortFormat)),
                           QSystemTrayIcon::Warning, 15000);
     }
@@ -769,7 +769,7 @@ void MainWindow::OnHealthResult(const QString& account, bool ok, const QString& 
     h.message.clear();
     h.notifiedAt = QDateTime();
     if (before != AccountHealth::Kind::Ok && wasNotified)
-      TrayMessage(tr("Conexão com o Google restabelecida"), tr("A conta \"%1\" voltou a funcionar.").arg(account),
+      TrayMessage(tr("Connection to Google restored"), tr("Account \"%1\" is working again.").arg(account),
                           QSystemTrayIcon::Information, 5000);
     UpdateTray();
     return;
@@ -796,22 +796,22 @@ void MainWindow::OnHealthResult(const QString& account, bool ok, const QString& 
   {
     h.notifiedAt = now;
     m_NotifiedAccount = account;
-    Log(LogLevel::Error, QString("conexão da conta %1: %2").arg(account, error));
+    Log(LogLevel::Error, QString("connection for account %1: %2").arg(account, error));
     QString title, text;
     switch (h.kind)
     {
       case AccountHealth::Kind::Auth:
-        title = tr("Acesso ao Google expirou");
-        text = tr("A conta \"%1\" precisa ser reconectada. Os backups estão parados. Clique aqui para reconectar.").arg(account);
+        title = tr("Google access expired");
+        text = tr("Account \"%1\" needs to be reconnected. Backups are stopped. Click here to reconnect.").arg(account);
         break;
       case AccountHealth::Kind::Network:
-        title = tr("Sem conexão com o Google");
-        text = tr("Não foi possível falar com o Google Drive (conta \"%1\"). Os backups continuam quando a conexão voltar.")
+        title = tr("No connection to Google");
+        text = tr("Could not reach Google Drive (account \"%1\"). Backups will resume when the connection is back.")
                  .arg(account);
         break;
       default:
-        title = tr("Problema com o Google Drive");
-        text = tr("Conta \"%1\": %2").arg(account, error.left(200));
+        title = tr("Problem with Google Drive");
+        text = tr("Account \"%1\": %2").arg(account, error.left(200));
         break;
     }
     TrayMessage(title, text, QSystemTrayIcon::Critical, 20000);
@@ -824,9 +824,9 @@ QString MainWindow::ConnectionProblemText() const
   for (auto it = m_Health.cbegin(); it != m_Health.cend(); ++it)
   {
     const AccountHealth& h = it.value();
-    if (h.kind == AccountHealth::Kind::Auth) return tr("Acesso expirado: reconecte a conta \"%1\"").arg(it.key());
-    if (h.kind == AccountHealth::Kind::Network && h.failures >= 2) return tr("Sem conexão com o Google");
-    if (h.kind == AccountHealth::Kind::Other) return tr("Problema na conta \"%1\"").arg(it.key());
+    if (h.kind == AccountHealth::Kind::Auth) return tr("Access expired: reconnect account \"%1\"").arg(it.key());
+    if (h.kind == AccountHealth::Kind::Network && h.failures >= 2) return tr("No connection to Google");
+    if (h.kind == AccountHealth::Kind::Other) return tr("Problem with account \"%1\"").arg(it.key());
   }
   return QString();
 }
@@ -834,7 +834,7 @@ QString MainWindow::ConnectionProblemText() const
 void MainWindow::Reconnect(const QString& account)
 {
   if (account.isEmpty()) return;
-  RunInTerminal(tr("Reconectar %1").arg(account),
+  RunInTerminal(tr("Reconnect %1").arg(account),
                 QString("%1 config reconnect %2").arg(ShellQuote(RcloneService::BinaryPath()), ShellQuote(account + ":")),
                 account);
 }
@@ -915,9 +915,9 @@ void MainWindow::FetchUserInfo(const QString& account)
     // reautorizar com outra conta Google troca, sem aviso, o dono do remote
     if (!before.isEmpty() && !info.email.isEmpty() && before.compare(info.email, Qt::CaseInsensitive) != 0)
     {
-      QMessageBox::warning(this, tr("Conta Google trocada"),
-                           tr("O remote \"%1\" agora está conectado a <b>%2</b> (antes era <b>%3</b>).<br><br>"
-                              "Se não era isso, use <b>Reconectar</b> e, no navegador, entre com %3.")
+      QMessageBox::warning(this, tr("Google account changed"),
+                           tr("Remote \"%1\" is now connected to <b>%2</b> (it was <b>%3</b>).<br><br>If that is not what you "
+                              "wanted, use <b>Reconnect</b> and sign in with %3 in the browser.")
                              .arg(account.toHtmlEscaped(), info.email.toHtmlEscaped(), before.toHtmlEscaped()));
     }
   });
@@ -929,7 +929,7 @@ QString MainWindow::AccountText(const QString& account, bool withClient) const
   QString text = account;
   if (!info.email.isEmpty()) text += " — " + info.email;
   else if (!info.name.isEmpty()) text += " — " + info.name;
-  if (withClient) text += info.hasClientId ? tr("  · ✓ client próprio") : tr("  · client compartilhado");
+  if (withClient) text += info.hasClientId ? tr("  · ✓ own client") : tr("  · shared client");
   return text;
 }
 
@@ -943,7 +943,7 @@ void MainWindow::UpdateAccountViews()
   }
   {
     const AccountInfo active = m_Info.value(m_Settings.account);
-    QString text = m_Settings.account.isEmpty() ? tr("nenhuma") : "<b>" + m_Settings.account.toHtmlEscaped() + "</b>";
+    QString text = m_Settings.account.isEmpty() ? tr("none") : "<b>" + m_Settings.account.toHtmlEscaped() + "</b>";
     if (!active.email.isEmpty()) text += " — " + active.email.toHtmlEscaped();
     m_ActiveAccount->setText(text);
   }
@@ -951,7 +951,7 @@ void MainWindow::UpdateAccountViews()
   const QString account = m_Settings.account;
   if (account.isEmpty())
   {
-    m_AccountDetails->setText(tr("Nenhuma conta do Google Drive configurada — use <b>Adicionar conta</b> nas Configurações."));
+    m_AccountDetails->setText(tr("No Google Drive account set up — use <b>Add account</b> in Settings."));
     m_ClientIdWarning->hide();
     return;
   }
@@ -959,35 +959,35 @@ void MainWindow::UpdateAccountViews()
   const AccountInfo info = m_Info.value(account);
   QStringList parts;
   if (info.hasClientId)
-    parts << tr("<span style=\"color:#188038\"><b>✓ client ID próprio</b></span> <span title=\"%1\"><tt>%2…</tt></span> "
-                "(<a href=\"https://console.cloud.google.com/auth/clients\">conferir no Google Cloud</a>)")
+    parts << tr("<span style=\"color:#188038\"><b>✓ own client ID</b></span> <span title=\"%1\"><tt>%2…</tt></span> "
+                "(<a href=\"https://console.cloud.google.com/auth/clients\">check in Google Cloud</a>)")
                .arg(info.clientId.toHtmlEscaped(), info.clientId.left(20).toHtmlEscaped());
-  else parts << tr("<span style=\"color:#b06000\"><b>client ID compartilhado do rclone</b></span> "
-                   "(lento; o rclone vai desativá-lo em 2026)");
+  else parts << tr("<span style=\"color:#b06000\"><b>rclone's shared client ID</b></span> (slow; rclone will retire "
+                   "it in 2026)");
 
   const QString exp = info.refreshExpiry;
   const QDateTime when = QDateTime::fromString(exp, Qt::ISODate);
   if (exp == "never")
   {
-    parts << tr("<span style=\"color:#188038\">acesso sem prazo de validade</span>");
+    parts << tr("<span style=\"color:#188038\">access does not expire</span>");
   }
   else if (when.isValid() && when <= QDateTime::currentDateTime())
   {
-    parts << tr("<span style=\"color:#d93025\"><b>acesso expirou em %1</b></span>")
+    parts << tr("<span style=\"color:#d93025\"><b>access expired on %1</b></span>")
                .arg(QLocale().toString(when.toLocalTime(), QLocale::ShortFormat));
   }
   else if (when.isValid())
   {
-    parts << tr("<span style=\"color:#b06000\"><b>acesso expira em %1</b></span> (app em modo <i>Teste</i> "
-                "no Google Cloud: publique o app lá e reconecte aqui)")
+    parts << tr("<span style=\"color:#b06000\"><b>access expires on %1</b></span> (app in <i>Testing</i> mode in "
+                "Google Cloud: publish the app there and reconnect here)")
                .arg(QLocale().toString(when.toLocalTime(), QLocale::ShortFormat));
   }
   else if (info.hasClientId)
   {
-    parts << tr("validade do acesso ainda desconhecida (aparece na próxima renovação do token, em até 1 h)");
+    parts << tr("access expiry not known yet (shown at the next token refresh, within 1 h)");
   }
-  parts << tr("<a href=\"#reconnect\">Reconectar</a>");
-  if (!info.hasClientId) parts << tr("<a href=\"#clientid\">Usar client ID próprio…</a>");
+  parts << tr("<a href=\"#reconnect\">Reconnect</a>");
+  if (!info.hasClientId) parts << tr("<a href=\"#clientid\">Use your own client ID…</a>");
   m_AccountDetails->setText(parts.join(" · "));
   m_ClientIdWarning->setVisible(!info.hasClientId);
 }
@@ -1018,16 +1018,16 @@ void MainWindow::DeleteAccount(const QString& account)
   for (const BackupItem& b : m_Backups->Items())
     if (b.account == account) usedBy << b.id;
 
-  QString text = tr("Remover a conta <b>%1</b>%2 do Drive Tray?")
+  QString text = tr("Remove account <b>%1</b>%2 from Drive Tray?")
                    .arg(account.toHtmlEscaped(), email.isEmpty() ? QString() : " (" + email.toHtmlEscaped() + ")");
-  text += "<br><br>" + tr("Nada é apagado no Google Drive: só a autorização guardada neste computador "
-                          "(em %1/rclone.conf).").arg(AppSettings::ConfigDir().toHtmlEscaped());
+  text += "<br><br>" + tr("Nothing is deleted on Google Drive: only the authorization stored on this computer (in "
+                          "%1/rclone.conf).").arg(AppSettings::ConfigDir().toHtmlEscaped());
   if (!usedBy.isEmpty())
-    text += "<br><br>" + tr("<b>%n backup(s) automático(s)</b> usam esta conta e também serão removidos "
-                            "(os arquivos continuam no computador e no Drive).", nullptr, int(usedBy.size()));
-  text += "<br><br>" + tr("Para cortar o acesso também do lado do Google, depois remova o app em "
-                          "<a href=\"https://myaccount.google.com/permissions\">myaccount.google.com/permissions</a>.");
-  QMessageBox box(QMessageBox::Warning, tr("Excluir conta"), text, QMessageBox::Yes | QMessageBox::No, this);
+    text += "<br><br>" + tr("<b>%n automatic backup(s)</b> use this account and will also be removed (the files stay on the "
+                            "computer and on Drive).", nullptr, int(usedBy.size()));
+  text += "<br><br>" + tr("To revoke access on Google's side too, remove the app afterwards at <a "
+                          "href=\"https://myaccount.google.com/permissions\">myaccount.google.com/permissions</a>.");
+  QMessageBox box(QMessageBox::Warning, tr("Delete account"), text, QMessageBox::Yes | QMessageBox::No, this);
   box.setTextFormat(Qt::RichText);
   box.setTextInteractionFlags(Qt::TextBrowserInteraction);
   box.setDefaultButton(QMessageBox::No);
@@ -1044,7 +1044,7 @@ void MainWindow::DeleteAccount(const QString& account)
   {
     if (!ok)
     {
-      QMessageBox::warning(this, tr("Excluir conta"), err);
+      QMessageBox::warning(this, tr("Delete account"), err);
       return;
     }
     m_Info.remove(account);
@@ -1054,7 +1054,7 @@ void MainWindow::DeleteAccount(const QString& account)
       m_Settings.Save();
     }
     RefreshAccounts();
-    ShowNotification(tr("Conta removida"), tr("\"%1\" foi removida do Drive Tray.").arg(account), false);
+    ShowNotification(tr("Account removed"), tr("\"%1\" was removed from Drive Tray.").arg(account), false);
   });
 }
 
@@ -1063,7 +1063,7 @@ void MainWindow::OpenClientIdDialog(const QString& account)
   if (account.isEmpty()) return;
   ClientIdDialog dlg(account, m_Info.value(account).email, this);
   if (dlg.exec() != QDialog::Accepted) return;
-  RunInTerminal(tr("Autorizar %1").arg(account),
+  RunInTerminal(tr("Authorize %1").arg(account),
                 QString("%1 config update %2 client_id=%3 client_secret=%4 config_refresh_token=true")
                   .arg(ShellQuote(RcloneService::BinaryPath()), ShellQuote(account), ShellQuote(dlg.ClientId()),
                        ShellQuote(dlg.ClientSecret())),
@@ -1078,7 +1078,7 @@ void MainWindow::RefreshAbout()
   {
     if (!ok)
     {
-      m_Quota->setFormat(tr("espaço: erro (%1)").arg(err.left(80)));
+      m_Quota->setFormat(tr("storage: error (%1)").arg(err.left(80)));
       return;
     }
     const double total = res["total"].toDouble();
@@ -1086,12 +1086,12 @@ void MainWindow::RefreshAbout()
     if (total > 0)
     {
       m_Quota->setValue(int(1000 * used / total));
-      m_Quota->setFormat(tr("%1 de %2 usados").arg(FormatBytes(used), FormatBytes(total)));
+      m_Quota->setFormat(tr("%1 of %2 used").arg(FormatBytes(used), FormatBytes(total)));
     }
     else
     {
       m_Quota->setValue(0);
-      m_Quota->setFormat(tr("%1 usados").arg(FormatBytes(used)));
+      m_Quota->setFormat(tr("%1 used").arg(FormatBytes(used)));
     }
   });
 }
@@ -1106,7 +1106,7 @@ void MainWindow::UpdateCacheUsage()
     struct stat st;
     if (::stat(QFile::encodeName(it.next()).constData(), &st) == 0) bytes += qint64(st.st_blocks) * 512;
   }
-  m_CacheUsage->setText(tr("em uso agora: %1").arg(FormatBytes(double(bytes))));
+  m_CacheUsage->setText(tr("in use now: %1").arg(FormatBytes(double(bytes))));
 }
 
 void MainWindow::ApplyMount()
@@ -1127,7 +1127,7 @@ void MainWindow::ApplyMount()
     {
       m_Mounted = ok;
       m_OpenMountAction->setVisible(ok);
-      if (!ok) ShowNotification(tr("Não foi possível montar o Drive"), err, true);
+      if (!ok) ShowNotification(tr("Could not mount Drive"), err, true);
     });
   }
   else if (!m_Settings.mountEnabled && m_Mounted)
@@ -1141,7 +1141,7 @@ void MainWindow::ApplyMount()
       }
       else
       {
-        ShowNotification(tr("Não foi possível desmontar o Drive"), err, true);
+        ShowNotification(tr("Could not unmount Drive"), err, true);
       }
     });
   }
@@ -1186,7 +1186,7 @@ void MainWindow::PollStats()
       if (auto* bar = qobject_cast<QProgressBar*>(m_Transfers->itemWidget(item, 2)))
       {
         bar->setValue(t["percentage"].toInt());
-        bar->setFormat(QString("%p% de %1").arg(FormatBytes(t["size"].toDouble())));
+        bar->setFormat(tr("%p% of %1").arg(FormatBytes(t["size"].toDouble())));
       }
       item->setText(3, FormatBytes(s) + "/s");
       item->setText(4, FormatEta(qint64(t["eta"].toDouble())));
@@ -1196,8 +1196,8 @@ void MainWindow::PollStats()
     m_Transferring = !list.isEmpty();
     if (m_Transferring)
     {
-      m_StatusText = tr("Transferindo %n arquivo(s) — %1/s", nullptr, int(list.size())).arg(FormatBytes(speed));
-      if (eta > 0) m_StatusText += tr(" — falta %1").arg(FormatEta(eta));
+      m_StatusText = tr("Transferring %n file(s) — %1/s", nullptr, int(list.size())).arg(FormatBytes(speed));
+      if (eta > 0) m_StatusText += tr(" — %1 left").arg(FormatEta(eta));
     }
     UpdateTray();
 
@@ -1230,7 +1230,7 @@ void MainWindow::PollTransferred()
       item->setText(2, FormatBytes(t["size"].toDouble()));
       item->setText(3, when.isValid() ? QLocale().toString(when.toLocalTime(), QLocale::ShortFormat) : QString());
       const bool download = t["dstFs"].toString().startsWith('/');
-      item->setText(4, !err.isEmpty() ? tr("erro: %1").arg(err) : (download ? tr("✓ baixado") : tr("✓ enviado")));
+      item->setText(4, !err.isEmpty() ? tr("error: %1").arg(err) : (download ? tr("✓ downloaded") : tr("✓ uploaded")));
       if (!err.isEmpty()) item->setToolTip(4, err);
       if (m_Done->topLevelItemCount() >= 200) break;
     }
@@ -1250,7 +1250,7 @@ void MainWindow::UpdateTray()
     case RcloneService::State::Stopped:
     case RcloneService::State::Starting:
       state = TrayState::Offline;
-      text = tr("Iniciando…");
+      text = tr("Starting…");
       break;
     case RcloneService::State::Failed:
       state = TrayState::Error;
@@ -1265,7 +1265,7 @@ void MainWindow::UpdateTray()
       else if (m_Backups->IsPaused())
       {
         state = TrayState::Paused;
-        text = tr("Backups pausados");
+        text = tr("Backups paused");
         if (m_Transferring) text += " — " + m_StatusText;
       }
       else if (m_Transferring)
@@ -1276,17 +1276,17 @@ void MainWindow::UpdateTray()
       else if (m_Backups->IsBusy())
       {
         state = TrayState::Syncing;
-        text = tr("Verificando alterações…");
+        text = tr("Checking for changes…");
       }
       else if (anyFailed)
       {
         state = TrayState::Error;
-        text = tr("Algum backup falhou — veja a aba Backups");
+        text = tr("A backup failed — see the Backups tab");
       }
       else
       {
         state = TrayState::Idle;
-        text = tr("Tudo em dia");
+        text = tr("All up to date");
       }
       break;
   }
@@ -1301,13 +1301,13 @@ void MainWindow::UpdateTray()
   for (auto it = m_Health.cbegin(); it != m_Health.cend(); ++it)
     if (it.value().kind == AccountHealth::Kind::Auth) authAccount = it.key();
   if (!authAccount.isEmpty()) m_NotifiedAccount = authAccount;
-  m_ReconnectAction->setText(tr("Reconectar \"%1\"…").arg(authAccount));
+  m_ReconnectAction->setText(tr("Reconnect \"%1\"…").arg(authAccount));
   m_ReconnectAction->setVisible(!authAccount.isEmpty());
 
   m_Tray->setToolTip(tr("Drive Tray — %1").arg(text));
   m_StatusAction->setText(text);
   m_Status->setText(text);
-  const QString pauseText = m_Backups->IsPaused() ? tr("Retomar backups") : tr("Pausar backups");
+  const QString pauseText = m_Backups->IsPaused() ? tr("Resume backups") : tr("Pause backups");
   m_PauseAction->setText(pauseText);
   m_PauseButton->setText(pauseText);
 }
@@ -1331,18 +1331,18 @@ void MainWindow::RefreshBackupList()
     item->setText(2, b.DestinationText());
     item->setToolTip(2, b.DestinationText());
     QString mode;
-    if (b.IsArchive()) mode = b.admin ? tr("Pacote, admin") : tr("Pacote");
-    else mode = b.isFile ? tr("Arquivo") : (b.mode == BackupItem::Mode::Mirror ? tr("Espelhar") : tr("Copiar"));
+    if (b.IsArchive()) mode = b.admin ? tr("Archive, admin") : tr("Archive");
+    else mode = b.isFile ? tr("File") : (b.mode == BackupItem::Mode::Mirror ? tr("Mirror") : tr("Copy"));
     if (!b.gpgKey.isEmpty()) mode += tr(" + PGP");
     item->setText(3, mode);
-    QString autoText = tr("Não");
-    if (b.autoBackup) autoText = b.intervalMin > 0 ? tr("Sim, + a cada %1 min").arg(b.intervalMin) : tr("Sim");
+    QString autoText = tr("No");
+    if (b.autoBackup) autoText = b.intervalMin > 0 ? tr("Yes, + every %1 min").arg(b.intervalMin) : tr("Yes");
     item->setText(4, autoText);
-    item->setText(5, b.lastRun.isValid() ? QLocale().toString(b.lastRun, QLocale::ShortFormat) : tr("nunca"));
+    item->setText(5, b.lastRun.isValid() ? QLocale().toString(b.lastRun, QLocale::ShortFormat) : tr("never"));
 
     QString status;
-    if (m_Backups->IsRunning(b.id)) status = tr("Enviando…");
-    else if (m_Backups->IsQueued(b.id)) status = tr("Na fila");
+    if (m_Backups->IsRunning(b.id)) status = tr("Uploading…");
+    else if (m_Backups->IsQueued(b.id)) status = tr("Queued");
     else if (!b.lastRun.isValid()) status = QString();
     else status = b.lastOk ? tr("✓ %1").arg(b.lastMessage) : tr("✗ %1").arg(b.lastMessage);
     item->setText(6, status);
@@ -1389,19 +1389,18 @@ void MainWindow::ShowSize(const QString& id)
     if (item->data(0, Qt::UserRole).toString() != id) continue;
     if (!m_Sizes.contains(id))
     {
-      item->setText(1, m_SizeRunning.contains(id) ? tr("calculando…") : QString());
+      item->setText(1, m_SizeRunning.contains(id) ? tr("calculating…") : QString());
       return;
     }
     const SizeResult r = m_Sizes.value(id);
     QString text = FormatBytes(double(r.bytes));
-    QString tip = tr("%n arquivo(s) no computador, já descontando o que é ignorado", nullptr, int(std::min<qint64>(r.files, INT_MAX)));
+    QString tip = tr("%n file(s) on the computer, not counting what is excluded", nullptr, int(std::min<qint64>(r.files, INT_MAX)));
     if (r.unreadable > 0)
     {
       text = "≥ " + text;
-      tip += "\n" + tr("%n pasta(s) sem permissão de leitura não entraram na conta (o backup como "
-                        "administrador as lê)", nullptr, r.unreadable);
+      tip += "\n" + tr("%n folder(s) without read permission were not counted (a backup as administrator reads them)", nullptr, r.unreadable);
     }
-    if (m_SizeRunning.contains(id)) tip += "\n" + tr("recalculando…");
+    if (m_SizeRunning.contains(id)) tip += "\n" + tr("recalculating…");
     item->setText(1, text);
     item->setToolTip(1, tip);
     return;
@@ -1419,7 +1418,7 @@ void MainWindow::AddBackup(const QStringList& paths)
 {
   if (m_Accounts.isEmpty())
   {
-    QMessageBox::warning(this, tr("Sem conta"), tr("Configure uma conta do Google Drive primeiro (aba Configurações)."));
+    QMessageBox::warning(this, tr("No account"), tr("Set up a Google Drive account first (Settings tab)."));
     return;
   }
   QList<BackupItem> items;
@@ -1477,8 +1476,8 @@ void MainWindow::RemoveSelectedBackups()
 {
   const QStringList ids = SelectedBackupIds();
   if (ids.isEmpty()) return;
-  if (QMessageBox::question(this, tr("Remover"),
-                            tr("Parar o backup automático de %n item(ns)? Nada é apagado do Drive nem do computador.",
+  if (QMessageBox::question(this, tr("Remove"),
+                            tr("Stop the automatic backup of %n item(s)? Nothing is deleted from Drive or from the computer.",
                                nullptr, int(ids.size()))) != QMessageBox::Yes)
     return;
   for (const QString& id : ids) m_Backups->RemoveItem(id);
@@ -1501,12 +1500,12 @@ void MainWindow::UploadPaths(const QStringList& paths)
 {
   if (m_Settings.account.isEmpty())
   {
-    QMessageBox::warning(this, tr("Sem conta"), tr("Configure uma conta do Google Drive primeiro (aba Configurações)."));
+    QMessageBox::warning(this, tr("No account"), tr("Set up a Google Drive account first (Settings tab)."));
     return;
   }
   m_Backups->Upload(paths, m_Settings.account, m_Settings.uploadDir);
-  const QString dest = m_Settings.uploadDir.isEmpty() ? tr("Meu Drive") : m_Settings.uploadDir;
-  TrayMessage(tr("Enviando para o Drive"), tr("%n item(ns) para \"%1\"", nullptr, int(paths.size())).arg(dest),
+  const QString dest = m_Settings.uploadDir.isEmpty() ? tr("My Drive") : m_Settings.uploadDir;
+  TrayMessage(tr("Uploading to Drive"), tr("%n item(s) to \"%1\"", nullptr, int(paths.size())).arg(dest),
                       MakeAppIcon(), 3000);
 }
 
@@ -1515,12 +1514,12 @@ void MainWindow::PickAndUpload(bool folders)
   QStringList paths;
   if (folders)
   {
-    const QString dir = QFileDialog::getExistingDirectory(nullptr, tr("Enviar pasta para o Drive"), QDir::homePath());
+    const QString dir = QFileDialog::getExistingDirectory(nullptr, tr("Upload folder to Drive"), QDir::homePath());
     if (!dir.isEmpty()) paths << dir;
   }
   else
   {
-    paths = QFileDialog::getOpenFileNames(nullptr, tr("Enviar arquivos para o Drive"), QDir::homePath());
+    paths = QFileDialog::getOpenFileNames(nullptr, tr("Upload files to Drive"), QDir::homePath());
   }
   if (!paths.isEmpty()) UploadPaths(paths);
 }
@@ -1573,15 +1572,15 @@ void MainWindow::ApplySettings()
   next.trayIconFile = m_TrayIconFile->text().trimmed();
   if (next.trayIcon == "custom" && !QFileInfo::exists(next.trayIconFile))
   {
-    QMessageBox::warning(this, tr("Ícone da bandeja"), tr("Escolha um arquivo de imagem que exista."));
+    QMessageBox::warning(this, tr("Tray icon"), tr("Choose an image file that exists."));
     return;
   }
   const bool mountChanged = next.mountPath != m_Settings.mountPath || next.account != m_Settings.account ||
                             next.cacheMaxGB != m_Settings.cacheMaxGB;
 
   if (needRestart && m_Backups->IsBusy() &&
-      QMessageBox::question(this, tr("Reiniciar envios"),
-                            tr("Para aplicar o desempenho, os envios em andamento serão reiniciados. Continuar?")) !=
+      QMessageBox::question(this, tr("Restart uploads"),
+                            tr("To apply the performance settings, running uploads will be restarted. Continue?")) !=
         QMessageBox::Yes)
     return;
 
@@ -1623,7 +1622,7 @@ void MainWindow::RunInTerminal(const QString& title, const QString& script, cons
 {
   // para avisar se a autorização trocar a conta Google por trás do remote
   if (!account.isEmpty()) m_EmailBeforeAuth[account] = m_Info.value(account).email;
-  const QString full = script + "; echo; echo 'Pode fechar esta janela (Enter).'; read _";
+  const QString full = script + "; echo; echo " + ShellQuote(tr("You can close this window (Enter).")) + "; read _";
   QString program;
   QStringList args;
   if (!QStandardPaths::findExecutable("konsole").isEmpty())
@@ -1650,13 +1649,13 @@ void MainWindow::TrayMessage(const QString& title, const QString& text, QSystemT
 {
   const LogLevel level = icon == QSystemTrayIcon::Critical ? LogLevel::Error
                          : icon == QSystemTrayIcon::Warning ? LogLevel::Notice : LogLevel::Info;
-  Log(level, QString("aviso: %1 — %2").arg(title, text));
+  Log(level, QString("notification: %1 — %2").arg(title, text));
   m_Tray->showMessage(title, text, icon, msecs);
 }
 
 void MainWindow::TrayMessage(const QString& title, const QString& text, const QIcon& icon, int msecs)
 {
-  Log(LogLevel::Info, QString("aviso: %1 — %2").arg(title, text));
+  Log(LogLevel::Info, QString("notification: %1 — %2").arg(title, text));
   m_Tray->showMessage(title, text, icon, msecs);
 }
 

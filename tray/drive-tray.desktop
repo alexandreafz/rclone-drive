@@ -1,11 +1,14 @@
 [Desktop Entry]
 Type=Application
 Name=Drive Tray
-GenericName=Backup no Google Drive
-Comment=Backup automático e envio rápido para o Google Drive
+GenericName=Google Drive Backup
+GenericName[pt_BR]=Backup no Google Drive
+Comment=Automatic backup and fast upload to Google Drive
+Comment[pt_BR]=Backup automático e envio rápido para o Google Drive
 Exec=drive-tray
 Icon=drive-tray
 Terminal=false
 Categories=Network;FileTransfer;Qt;
-Keywords=google;drive;backup;rclone;nuvem;
+Keywords=google;drive;backup;rclone;cloud;
+Keywords[pt_BR]=google;drive;backup;rclone;nuvem;
 StartupNotify=false

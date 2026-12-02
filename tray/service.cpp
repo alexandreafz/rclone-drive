@@ -63,7 +63,7 @@ void RcloneService::Start(const AppSettings& settings)
   const QString bin = BinaryPath();
   if (bin.isEmpty())
   {
-    SetState(State::Failed, tr("Programa rclone-drive não encontrado."));
+    SetState(State::Failed, tr("rclone-drive program not found."));
     return;
   }
 
@@ -101,7 +101,7 @@ void RcloneService::Start(const AppSettings& settings)
   {
     if (err == QProcess::FailedToStart)
     {
-      SetState(State::Failed, tr("Falha ao iniciar o rclone-drive."));
+      SetState(State::Failed, tr("Failed to start rclone-drive."));
       m_Proc->deleteLater();
       m_Proc = nullptr;
       m_ProbeTimer->stop();
@@ -120,7 +120,7 @@ void RcloneService::Probe()
   if (++m_Probes > 150) // ~30 s
   {
     m_ProbeTimer->stop();
-    SetState(State::Failed, tr("O rclone-drive não respondeu."));
+    SetState(State::Failed, tr("rclone-drive did not respond."));
     return;
   }
   m_Rc->Call("rc/noop", {}, this, [this](bool ok, const QJsonObject&, const QString&)
@@ -145,9 +145,9 @@ void RcloneService::OnFinished(int exitCode, QProcess::ExitStatus status)
   }
 
   // caiu sozinho: reinicia com espera crescente
-  SetState(State::Failed, tr("O rclone-drive terminou (código %1%2). Veja o log.")
+  SetState(State::Failed, tr("rclone-drive exited (code %1%2). See the log.")
                             .arg(exitCode)
-                            .arg(status == QProcess::CrashExit ? ", falha" : ""));
+                            .arg(status == QProcess::CrashExit ? tr(", crashed") : QString()));
   const int delay = std::min(60, 2 << std::min(m_Crashes++, 5));
   QTimer::singleShot(delay * 1000, this, [this]()
   {
@@ -184,8 +184,8 @@ void RcloneService::Restart(const AppSettings& settings)
 
 void RcloneService::SetState(State state, const QString& error)
 {
-  if (state == State::Failed) Log(LogLevel::Error, "serviço: " + error);
-  else if (state == State::Ready) Log(LogLevel::Info, "serviço pronto");
+  if (state == State::Failed) Log(LogLevel::Error, "service: " + error);
+  else if (state == State::Ready) Log(LogLevel::Info, "service ready");
   m_State = state;
   m_LastError = error;
   emit StateChanged();

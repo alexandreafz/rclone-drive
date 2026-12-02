@@ -21,7 +21,8 @@
 It does not replace your distribution's `rclone`: it installs as `rclone-drive` and uses its own
 configuration in `~/.config/rclone-drive/`.
 
-The interface is in **Brazilian Portuguese**.
+The interface is in **English**, and in **Brazilian Portuguese** when the system language is
+Portuguese (it follows the system locale).
 
 ### Why rclone was slow to upload to Google Drive
 
@@ -44,13 +45,13 @@ crypt…): the binary went from 57 MB to 35 MB.
 
 - **Automatic backups** of folders and files: uploads a few seconds after a change (inotify) and
   checks everything again on each item's interval. Modes: **Copy** (never deletes on the Drive),
-  **Mirror** (deleted here → Drive trash) or **Package** (`.tar.zst`, one version per backup,
+  **Mirror** (deleted here → Drive trash) or **Archive** (`.tar.zst`, one version per backup,
   optionally with the date in the name and "keep the last N").
-- **Include only / Ignore** patterns per item, with a size column for what each item selects.
+- **Include only / Exclude** patterns per item, with a size column for what each item selects.
 - **Backups as administrator** (e.g. `/etc`): `pkexec` asks for the password and `tar` runs as
   root, keeping owners and permissions.
-- **Optional PGP encryption** of packages (`gpg --encrypt` with your public key; the clear
-  package never touches the disk).
+- **Optional PGP encryption** of archives (`gpg --encrypt` with your public key; the clear
+  archive never touches the disk).
 - **One-off uploads**: drag files or folders onto the window.
 - **Drive files tab**: browse, filter, open, download, rename, delete (to the trash), create
   folders, upload, **version history** (download or restore a version).
@@ -77,13 +78,13 @@ It installs to `/opt/rclone-drive`, with the `drive-tray` and `rclone-drive` com
 
 ### 🔑 Your own Google client ID (optional, much faster)
 
-To start using it, just click **Adicionar conta** (Add account) in Drive Tray and sign in with your
+To start using it, just click **Add account** in Drive Tray and sign in with your
 Google account in the browser. That uses the client ID rclone shares with all its users, and
 Google often slows it down with 403 errors because the quota is shared.
 
 **With your own client ID, downloads and uploads get much faster**, because the quota is yours
-alone. It is free and takes about 10 minutes. In Drive Tray: **Configurações** (Settings) → pick
-the account → **Client ID próprio…**, which shows the steps:
+alone. It is free and takes about 10 minutes. In Drive Tray: **Settings** → pick the account →
+**Own client ID…**, which shows the steps:
 
 1. In Google Cloud, create a project and enable the **Google Drive API**.
 2. **Google Auth Platform**: type **External**, app name and e-mail.
@@ -104,7 +105,7 @@ you just created yourself.
 **Debian/Ubuntu** (builds the `.deb`):
 
 ```sh
-sudo apt install build-essential cmake qt6-base-dev golang-go dpkg-dev
+sudo apt install build-essential cmake qt6-base-dev qt6-tools-dev golang-go dpkg-dev
 packaging/build-deb.sh                 # -> dist/rclone-drive_<version>-drive1_amd64.deb
 sudo apt install ./dist/rclone-drive_*.deb
 ```
@@ -148,7 +149,8 @@ O **rclone-drive** tem duas partes:
 Ele não substitui o `rclone` da sua distribuição: instala como `rclone-drive` e usa uma
 configuração própria em `~/.config/rclone-drive/`.
 
-A interface é em **português do Brasil**.
+A interface é em **inglês** e aparece em **português do Brasil** quando o idioma do sistema é
+português (segue o idioma do sistema).
 
 ### Por que o rclone era lento para enviar ao Google Drive
 
@@ -232,7 +234,7 @@ Ao autorizar no navegador, o Google mostra **"O Google não verificou este app"*
 **Debian/Ubuntu** (gera o `.deb`):
 
 ```sh
-sudo apt install build-essential cmake qt6-base-dev golang-go dpkg-dev
+sudo apt install build-essential cmake qt6-base-dev qt6-tools-dev golang-go dpkg-dev
 packaging/build-deb.sh                 # -> dist/rclone-drive_<versão>-drive1_amd64.deb
 sudo apt install ./dist/rclone-drive_*.deb
 ```

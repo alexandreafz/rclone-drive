@@ -88,14 +88,14 @@ DriveBrowser::DriveBrowser(RcloneService* service, BackupManager* backups, QWidg
     b->setAutoRaise(true);
     return b;
   };
-  m_Back = tool(QStyle::SP_ArrowBack, tr("Voltar"));
-  m_Up = tool(QStyle::SP_ArrowUp, tr("Pasta acima (Backspace)"));
-  m_Refresh = tool(QStyle::SP_BrowserReload, tr("Atualizar (F5)"));
+  m_Back = tool(QStyle::SP_ArrowBack, tr("Back"));
+  m_Up = tool(QStyle::SP_ArrowUp, tr("Parent folder (Backspace)"));
+  m_Refresh = tool(QStyle::SP_BrowserReload, tr("Refresh (F5)"));
   m_PathEdit = new QLineEdit;
-  m_PathEdit->setPlaceholderText(tr("Meu Drive"));
-  m_PathEdit->setToolTip(tr("Digite um caminho e tecle Enter"));
+  m_PathEdit->setPlaceholderText(tr("My Drive"));
+  m_PathEdit->setToolTip(tr("Type a path and press Enter"));
   m_Filter = new QLineEdit;
-  m_Filter->setPlaceholderText(tr("Filtrar nesta pasta…"));
+  m_Filter->setPlaceholderText(tr("Filter this folder…"));
   m_Filter->setClearButtonEnabled(true);
   m_Filter->setMaximumWidth(220);
 
@@ -113,7 +113,7 @@ DriveBrowser::DriveBrowser(RcloneService* service, BackupManager* backups, QWidg
   connect(m_Filter, &QLineEdit::textChanged, this, &DriveBrowser::ApplyFilter);
 
   m_List = new QTreeWidget;
-  m_List->setHeaderLabels({ tr("Nome"), tr("Tamanho"), tr("Modificado"), tr("Tipo") });
+  m_List->setHeaderLabels({ tr("Name"), tr("Size"), tr("Modified"), tr("Type") });
   m_List->setRootIsDecorated(false);
   m_List->setUniformRowHeights(true); // listas grandes rolam rápido
   m_List->setSelectionMode(QAbstractItemView::ExtendedSelection);
@@ -137,18 +137,18 @@ DriveBrowser::DriveBrowser(RcloneService* service, BackupManager* backups, QWidg
   shortcut(Qt::Key_F5, [this]() { InvalidateAndReload(); });
   shortcut(Qt::Key_F2, [this]() { RenameSelected(); });
 
-  auto* download = new QPushButton(tr("Baixar…"));
+  auto* download = new QPushButton(tr("Download…"));
   connect(download, &QPushButton::clicked, this, &DriveBrowser::DownloadSelected);
-  auto* remove = new QPushButton(tr("Excluir"));
+  auto* remove = new QPushButton(tr("Delete"));
   connect(remove, &QPushButton::clicked, this, &DriveBrowser::DeleteSelected);
-  auto* newFolder = new QPushButton(tr("Nova pasta"));
+  auto* newFolder = new QPushButton(tr("New folder"));
   connect(newFolder, &QPushButton::clicked, this, &DriveBrowser::NewFolder);
-  auto* upload = new QPushButton(tr("Enviar para cá…"));
+  auto* upload = new QPushButton(tr("Upload here…"));
   connect(upload, &QPushButton::clicked, this, &DriveBrowser::UploadDialog);
-  auto* web = new QPushButton(tr("Abrir no navegador"));
+  auto* web = new QPushButton(tr("Open in browser"));
   connect(web, &QPushButton::clicked, this, &DriveBrowser::OpenInBrowser);
-  auto* versions = new QPushButton(tr("Versões…"));
-  versions->setToolTip(tr("Histórico de versões do arquivo selecionado"));
+  auto* versions = new QPushButton(tr("Versions…"));
+  versions->setToolTip(tr("Version history of the selected file"));
   connect(versions, &QPushButton::clicked, this, &DriveBrowser::ShowVersions);
 
   m_Status = new QLabel;
@@ -212,7 +212,7 @@ void DriveBrowser::Navigate(const QString& path, bool useCache, bool addHistory)
 {
   if (m_Account.isEmpty() || m_Service->GetState() != RcloneService::State::Ready)
   {
-    m_Status->setText(tr("Aguardando o serviço…"));
+    m_Status->setText(tr("Waiting for the service…"));
     return;
   }
   if (addHistory && path != m_Path) m_History << m_Path;
@@ -230,7 +230,7 @@ void DriveBrowser::Navigate(const QString& path, bool useCache, bool addHistory)
   }
 
   m_List->clear();
-  m_Status->setText(tr("Carregando…"));
+  m_Status->setText(tr("Loading…"));
   const int seq = ++m_LoadSeq;
   QJsonObject params{ { "fs", m_Account + ":" }, { "remote", path } };
   m_Service->Rc()->Call("operations/list", params, this, [this, seq, path](bool ok, const QJsonObject& res, const QString& err)
@@ -238,7 +238,7 @@ void DriveBrowser::Navigate(const QString& path, bool useCache, bool addHistory)
     if (seq != m_LoadSeq) return; // o usuário já foi para outra pasta
     if (!ok)
     {
-      m_Status->setText(tr("Erro: %1").arg(err));
+      m_Status->setText(tr("Error: %1").arg(err));
       return;
     }
     const QJsonArray list = res["list"].toArray();
@@ -279,7 +279,7 @@ void DriveBrowser::Populate(const QJsonArray& list)
     item->setText(1, isDir ? QString() : (size < 0 ? QStringLiteral("—") : locale.formattedDataSize(size, 1, QLocale::DataSizeSIFormat)));
     item->setTextAlignment(1, Qt::AlignRight | Qt::AlignVCenter);
     item->setText(2, when.isValid() ? locale.toString(when.toLocalTime(), QLocale::ShortFormat) : QString());
-    item->setText(3, isDir ? tr("Pasta") : o["MimeType"].toString());
+    item->setText(3, isDir ? tr("Folder") : o["MimeType"].toString());
     items << item;
     if (isDir) ++dirs;
     else if (size > 0) total += size;
@@ -287,7 +287,7 @@ void DriveBrowser::Populate(const QJsonArray& list)
   m_List->addTopLevelItems(items);
   m_List->setSortingEnabled(true);
   m_List->setUpdatesEnabled(true);
-  m_Status->setText(tr("%1 pastas, %2 arquivos (%3)")
+  m_Status->setText(tr("%1 folders, %2 files (%3)")
                       .arg(dirs)
                       .arg(list.size() - dirs)
                       .arg(locale.formattedDataSize(total, 1, QLocale::DataSizeSIFormat)));
@@ -339,7 +339,7 @@ void DriveBrowser::OpenItem(QTreeWidgetItem* item)
   // baixa para o cache e abre com o programa padrão
   const QString dir = AppSettings::CacheDir() + "/abertos/" + (e.id.isEmpty() ? QString("sem-id") : e.id);
   QDir().mkpath(dir);
-  m_Status->setText(tr("Baixando \"%1\" para abrir…").arg(e.name));
+  m_Status->setText(tr("Downloading \"%1\" to open it…").arg(e.name));
   QJsonObject params{
     { "srcFs", m_Account + ":" },
     { "srcRemote", e.path },
@@ -352,7 +352,7 @@ void DriveBrowser::OpenItem(QTreeWidgetItem* item)
     {
       if (!ok)
       {
-        m_Status->setText(tr("Erro ao baixar \"%1\": %2").arg(e.name, err));
+        m_Status->setText(tr("Error downloading \"%1\": %2").arg(e.name, err));
         return;
       }
       // Docs do Google chegam com extensão de exportação (.docx, .xlsx…)
@@ -362,7 +362,7 @@ void DriveBrowser::OpenItem(QTreeWidgetItem* item)
         const QStringList found = QDir(dir).entryList(QDir::Files, QDir::Time);
         if (!found.isEmpty()) local = dir + "/" + found.first();
       }
-      m_Status->setText(tr("Aberto: %1").arg(e.name));
+      m_Status->setText(tr("Opened: %1").arg(e.name));
       QDesktopServices::openUrl(QUrl::fromLocalFile(local));
     },
     0);
@@ -372,13 +372,13 @@ void DriveBrowser::DownloadSelected()
 {
   const QList<Entry> sel = Selected();
   if (sel.isEmpty()) return;
-  const QString dir = QFileDialog::getExistingDirectory(this, tr("Baixar para…"), m_LastDownloadDir);
+  const QString dir = QFileDialog::getExistingDirectory(this, tr("Download to…"), m_LastDownloadDir);
   if (dir.isEmpty()) return;
   m_LastDownloadDir = dir;
 
   for (const Entry& e : sel)
   {
-    const QString done = tr("\"%1\" baixado em %2").arg(e.name, dir);
+    const QString done = tr("\"%1\" downloaded to %2").arg(e.name, dir);
     if (e.isDir)
     {
       m_Backups->Transfer(e.name, done, "sync/copy",
@@ -390,7 +390,7 @@ void DriveBrowser::DownloadSelected()
                           { { "srcFs", m_Account + ":" }, { "srcRemote", e.path }, { "dstFs", dir }, { "dstRemote", e.name } });
     }
   }
-  m_Status->setText(tr("%n item(ns) na fila para baixar — acompanhe na aba Atividade.", nullptr, int(sel.size())));
+  m_Status->setText(tr("%n item(s) queued for download — follow along in the Activity tab.", nullptr, int(sel.size())));
 }
 
 void DriveBrowser::DeleteSelected()
@@ -398,13 +398,13 @@ void DriveBrowser::DeleteSelected()
   const QList<Entry> sel = Selected();
   if (sel.isEmpty()) return;
   const int dirs = int(std::count_if(sel.begin(), sel.end(), [](const Entry& e) { return e.isDir; }));
-  QString what = sel.size() == 1 ? QString("\"%1\"").arg(sel.first().name) : tr("%n itens", nullptr, int(sel.size()));
-  QString text = tr("Mover %1 para a lixeira do Google Drive?").arg(what);
-  if (dirs > 0) text += "\n\n" + tr("Pastas vão com todo o conteúdo.");
-  text += "\n" + tr("Dá para recuperar pela lixeira do Drive por 30 dias.");
-  if (QMessageBox::question(this, tr("Excluir"), text) != QMessageBox::Yes) return;
+  QString what = sel.size() == 1 ? QString("\"%1\"").arg(sel.first().name) : tr("%n item(s)", nullptr, int(sel.size()));
+  QString text = tr("Move %1 to the Google Drive trash?").arg(what);
+  if (dirs > 0) text += "\n\n" + tr("Folders go with all their contents.");
+  text += "\n" + tr("They can be recovered from the Drive trash for 30 days.");
+  if (QMessageBox::question(this, tr("Delete"), text) != QMessageBox::Yes) return;
 
-  m_Status->setText(tr("Excluindo…"));
+  m_Status->setText(tr("Deleting…"));
   auto pending = std::make_shared<int>(sel.size());
   auto errors = std::make_shared<QStringList>();
   for (const Entry& e : sel)
@@ -418,7 +418,7 @@ void DriveBrowser::DeleteSelected()
         if (!ok) *errors << QString("%1: %2").arg(e.name, err);
         if (--*pending > 0) return;
         InvalidateAndReload();
-        if (!errors->isEmpty()) QMessageBox::warning(this, tr("Excluir"), errors->join("\n"));
+        if (!errors->isEmpty()) QMessageBox::warning(this, tr("Delete"), errors->join("\n"));
       },
       0);
   }
@@ -430,13 +430,13 @@ void DriveBrowser::RenameSelected()
   if (sel.size() != 1) return;
   const Entry e = sel.first();
   bool ok = false;
-  const QString name = QInputDialog::getText(this, tr("Renomear"), tr("Novo nome:"), QLineEdit::Normal, e.name, &ok).trimmed();
+  const QString name = QInputDialog::getText(this, tr("Rename"), tr("New name:"), QLineEdit::Normal, e.name, &ok).trimmed();
   if (!ok || name.isEmpty() || name == e.name || name.contains('/')) return;
   const QString target = JoinPath(ParentPath(e.path), name);
 
   auto done = [this](bool ok, const QJsonObject&, const QString& err)
   {
-    if (!ok) QMessageBox::warning(this, tr("Renomear"), err);
+    if (!ok) QMessageBox::warning(this, tr("Rename"), err);
     InvalidateAndReload();
   };
   if (e.isDir)
@@ -451,12 +451,12 @@ void DriveBrowser::RenameSelected()
 void DriveBrowser::NewFolder()
 {
   bool ok = false;
-  const QString name = QInputDialog::getText(this, tr("Nova pasta"), tr("Nome:"), QLineEdit::Normal, QString(), &ok).trimmed();
+  const QString name = QInputDialog::getText(this, tr("New folder"), tr("Name:"), QLineEdit::Normal, QString(), &ok).trimmed();
   if (!ok || name.isEmpty() || name.contains('/')) return;
   m_Service->Rc()->Call("operations/mkdir", { { "fs", m_Account + ":" }, { "remote", JoinPath(m_Path, name) } }, this,
                         [this](bool ok, const QJsonObject&, const QString& err)
   {
-    if (!ok) QMessageBox::warning(this, tr("Nova pasta"), err);
+    if (!ok) QMessageBox::warning(this, tr("New folder"), err);
     InvalidateAndReload();
   });
 }
@@ -465,12 +465,12 @@ void DriveBrowser::UploadHere(const QStringList& paths)
 {
   if (m_Account.isEmpty() || paths.isEmpty()) return;
   m_Backups->Upload(paths, m_Account, m_Path);
-  m_Status->setText(tr("Enviando %n item(ns) para esta pasta — acompanhe na aba Atividade.", nullptr, int(paths.size())));
+  m_Status->setText(tr("Uploading %n item(s) to this folder — follow along in the Activity tab.", nullptr, int(paths.size())));
 }
 
 void DriveBrowser::UploadDialog()
 {
-  const QStringList files = QFileDialog::getOpenFileNames(this, tr("Enviar para \"%1\"").arg(m_Path.isEmpty() ? tr("Meu Drive") : m_Path),
+  const QStringList files = QFileDialog::getOpenFileNames(this, tr("Upload to \"%1\"").arg(m_Path.isEmpty() ? tr("My Drive") : m_Path),
                                                           QDir::homePath());
   UploadHere(files);
 }
@@ -498,7 +498,7 @@ void DriveBrowser::ShowVersions()
   const QList<Entry> sel = Selected();
   if (sel.size() != 1 || sel.first().isDir)
   {
-    m_Status->setText(tr("Selecione um arquivo para ver o histórico de versões."));
+    m_Status->setText(tr("Select a file to see its version history."));
     return;
   }
   auto* dlg = new VersionsDialog(m_Service->Rc(), m_Account, sel.first().path, sel.first().id, this);
@@ -513,17 +513,17 @@ void DriveBrowser::ShowContextMenu(const QPoint& pos)
   QTreeWidgetItem* item = m_List->itemAt(pos);
   if (item)
   {
-    menu.addAction(EntryOf(item).isDir ? tr("Abrir pasta") : tr("Abrir"), this, [this, item]() { OpenItem(item); });
-    menu.addAction(tr("Baixar…"), this, &DriveBrowser::DownloadSelected);
-    if (!EntryOf(item).isDir) menu.addAction(tr("Histórico de versões…"), this, &DriveBrowser::ShowVersions);
-    menu.addAction(tr("Abrir no navegador"), this, &DriveBrowser::OpenInBrowser);
+    menu.addAction(EntryOf(item).isDir ? tr("Open folder") : tr("Open"), this, [this, item]() { OpenItem(item); });
+    menu.addAction(tr("Download…"), this, &DriveBrowser::DownloadSelected);
+    if (!EntryOf(item).isDir) menu.addAction(tr("Version history…"), this, &DriveBrowser::ShowVersions);
+    menu.addAction(tr("Open in browser"), this, &DriveBrowser::OpenInBrowser);
     menu.addSeparator();
-    if (m_List->selectedItems().size() == 1) menu.addAction(tr("Renomear… (F2)"), this, &DriveBrowser::RenameSelected);
-    menu.addAction(tr("Excluir (Del)"), this, &DriveBrowser::DeleteSelected);
+    if (m_List->selectedItems().size() == 1) menu.addAction(tr("Rename… (F2)"), this, &DriveBrowser::RenameSelected);
+    menu.addAction(tr("Delete (Del)"), this, &DriveBrowser::DeleteSelected);
     menu.addSeparator();
   }
-  menu.addAction(tr("Nova pasta…"), this, &DriveBrowser::NewFolder);
-  menu.addAction(tr("Enviar para cá…"), this, &DriveBrowser::UploadDialog);
-  menu.addAction(tr("Atualizar (F5)"), this, &DriveBrowser::InvalidateAndReload);
+  menu.addAction(tr("New folder…"), this, &DriveBrowser::NewFolder);
+  menu.addAction(tr("Upload here…"), this, &DriveBrowser::UploadDialog);
+  menu.addAction(tr("Refresh (F5)"), this, &DriveBrowser::InvalidateAndReload);
   menu.exec(m_List->viewport()->mapToGlobal(pos));
 }

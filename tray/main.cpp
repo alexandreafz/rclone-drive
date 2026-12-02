@@ -1,11 +1,14 @@
 // main.cpp - drive-tray: backup e envio para o Google Drive na bandeja
 
 #include <QApplication>
+#include <QLibraryInfo>
+#include <QLocale>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QMessageBox>
 #include <QSystemTrayIcon>
 #include <QTimer>
+#include <QTranslator>
 
 #include <unistd.h>
 
@@ -18,6 +21,12 @@
 int main(int argc, char* argv[])
 {
   QApplication app(argc, argv);
+  // interface in English; translated to the system language when there is a translation (pt_BR)
+  QTranslator qtTranslator, appTranslator;
+  if (qtTranslator.load(QLocale(), "qtbase", "_", QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
+    QApplication::installTranslator(&qtTranslator);
+  if (appTranslator.load(QLocale(), "drive-tray", "_", ":/i18n"))
+    QApplication::installTranslator(&appTranslator);
   QApplication::setApplicationName("drive-tray");
   QApplication::setApplicationDisplayName("Drive Tray");
   QApplication::setDesktopFileName("drive-tray");
@@ -63,7 +72,7 @@ int main(int argc, char* argv[])
   const QStringList migrated = AppSettings::MigrateRcloneConfig();
   const AppSettings settings = AppSettings::Load();
   if (!migrated.isEmpty())
-    qInfo("contas copiadas para %s/rclone.conf: %s", qPrintable(AppSettings::ConfigDir()), qPrintable(migrated.join(", ")));
+    qInfo("accounts copied to %s/rclone.conf: %s", qPrintable(AppSettings::ConfigDir()), qPrintable(migrated.join(", ")));
   RcloneService service;
   BackupManager backups(&service);
   MainWindow window(&service, &backups);

@@ -1,8 +1,8 @@
 #!/bin/sh
-# Gera dist/rclone-drive_<versão>_amd64.deb com:
-#   /opt/rclone-drive/rclone-drive  (núcleo: rclone só com Google Drive)
-#   /opt/rclone-drive/drive-tray    (interface na bandeja)
-# Uso: packaging/build-deb.sh [REVISION=N]
+# Builds dist/rclone-drive_<version>_amd64.deb with:
+#   /opt/rclone-drive/rclone-drive  (core: rclone with Google Drive only)
+#   /opt/rclone-drive/drive-tray    (system tray interface)
+# Usage: [REVISION=N] packaging/build-deb.sh
 set -e
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
@@ -10,10 +10,10 @@ REVISION=${REVISION:-1}
 VERSION="$(cat rclone-master/VERSION | sed 's/^v//')-drive$REVISION"
 export GOTOOLCHAIN=go1.26.0
 
-echo ">> núcleo (Go)"
+echo ">> core (Go)"
 (cd rclone-master && go build -trimpath -ldflags "-s -w -X github.com/rclone/rclone/fs.Version=v$VERSION" -o rclone-drive .)
 
-echo ">> interface (Qt6)"
+echo ">> tray app (Qt6)"
 cmake -S tray -B build/tray -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build build/tray -j"$(nproc)"
 
@@ -40,13 +40,13 @@ Recommends: konsole | x-terminal-emulator
 Section: net
 Homepage: https://github.com/alexandreafz/rclone-drive
 Priority: optional
-Description: Google Drive na bandeja: backup automático e envio rápido
- rclone enxuto (só Google Drive) com upload otimizado e uma interface
- Qt6 que fica na bandeja: backups automáticos de pastas e arquivos,
- envio por arrastar e soltar e montagem opcional do Drive como pasta.
- Configuração própria em ~/.config/rclone-drive (não mexe na do rclone).
+Description: Google Drive in the system tray: automatic backup and fast upload
+ A trimmed-down rclone (Google Drive only) with optimized uploads and a
+ Qt6 system tray app: automatic backups of folders and files,
+ drag-and-drop uploads and optional mounting of Drive as a folder.
+ Uses its own configuration in ~/.config/rclone-drive (leaves rclone's alone).
 CTRL
 
 mkdir -p dist
 dpkg-deb --root-owner-group --build "$PKG" "dist/rclone-drive_${VERSION}_amd64.deb" >/dev/null
-echo ">> pronto: dist/rclone-drive_${VERSION}_amd64.deb"
+echo ">> done: dist/rclone-drive_${VERSION}_amd64.deb"
